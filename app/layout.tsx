@@ -119,10 +119,17 @@ export default function RootLayout({
         {/* Theme flash önleme: React hydrate'den önce localStorage'dan tema oku */}
         <script dangerouslySetInnerHTML={{ __html: `
           try {
+            var d = document.documentElement;
+            d.style.setProperty('transition', 'none');
             var t = localStorage.getItem('trend-optik-theme');
-            if (t) document.documentElement.setAttribute('data-theme', t);
+            if (t) d.setAttribute('data-theme', t);
             var l = localStorage.getItem('trend-optik-logo');
-            if (l) document.documentElement.setAttribute('data-logo', '1');
+            if (l) d.setAttribute('data-logo', '1');
+            requestAnimationFrame(function() {
+              requestAnimationFrame(function() {
+                d.style.removeProperty('transition');
+              });
+            });
           } catch(e) {}
         `}} />
       </head>

@@ -269,7 +269,7 @@ export default function BrandManager() {
                 {bLogoUrl && (
                   <div className="mt-2 flex items-center gap-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={bLogoUrl} alt="logo" className="h-8 rounded bg-white/5 object-contain" />
+                    <img src={bLogoUrl} alt="logo" className="h-8 rounded bg-white p-1 object-contain" />
                     <button onClick={() => setBLogoUrl("")} className="text-xs text-red-400 hover:text-red-300">Kaldır</button>
                   </div>
                 )}
@@ -330,7 +330,7 @@ export default function BrandManager() {
                           <td className="p-3">
                             {b.logoUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img src={b.logoUrl} alt={b.name} className="h-8 rounded object-contain bg-white/5" />
+                              <img src={b.logoUrl} alt={b.name} className="h-8 rounded object-contain bg-white p-1" />
                             ) : (
                               <span className="text-white/20 text-xs">-</span>
                             )}
