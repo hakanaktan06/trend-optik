@@ -54,18 +54,16 @@ export default function BrandShowcase({ brands }: { brands: Brand[] }) {
               logoSrc = `/brands/${brand.slug}.png`;
             }
 
-            const finalLogoSrc = logoSrc || brand.logoUrl || null;
-
             return (
               <Link
                 key={`${brand.id}-${idx}`}
                 href={`/marka/${brand.slug}`}
                 className="snap-center flex-shrink-0 flex items-center justify-center opacity-40 hover:opacity-100 transition-all duration-500 hover:scale-105 min-w-[6rem] md:min-w-[9rem]"
               >
-                {finalLogoSrc ? (
+                {logoSrc ? (
                   <div className="relative h-8 md:h-12 w-24 md:w-40">
                     <Image
-                      src={finalLogoSrc}
+                      src={logoSrc}
                       alt={brand.name}
                       fill
                       className="object-contain brightness-0 invert"
