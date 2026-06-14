@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { Search, Info, ExternalLink } from "lucide-react";
 
-/* ── Alan bileşeni (salt okunur) ────────────────────────────────── */
+/* ── Alan bileşeni (salt okunur, tooltip'li) ────────────────────── */
 function Field({
   label,
   tooltip,
@@ -16,12 +17,33 @@ function Field({
   textarea?: boolean;
   hint?: string;
 }) {
+  const [tipOpen, setTipOpen] = useState(false);
+
   return (
     <div>
       <div className="flex items-center gap-1.5 mb-1.5">
         <label className="text-xs text-white/50 uppercase tracking-widest font-bold">{label}</label>
-        <span className="text-[10px] text-white/20 normal-case tracking-normal italic">— salt okunur</span>
+        <button
+          type="button"
+          onClick={() => setTipOpen(v => !v)}
+          onMouseEnter={() => setTipOpen(true)}
+          onMouseLeave={() => setTipOpen(false)}
+          className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold transition-all shrink-0 ${
+            tipOpen
+              ? "bg-[var(--accent-gold)]/20 text-[var(--accent-gold)]"
+              : "bg-white/10 text-white/40 hover:bg-[var(--accent-gold)]/20 hover:text-[var(--accent-gold)]"
+          }`}
+          aria-label="Bilgi"
+        >
+          ?
+        </button>
       </div>
+
+      {tipOpen && (
+        <p className="mb-2 px-3 py-2 rounded-lg bg-white/[0.04] border border-white/8 text-[11px] text-white/50 leading-relaxed">
+          {tooltip}
+        </p>
+      )}
 
       {textarea ? (
         <textarea
