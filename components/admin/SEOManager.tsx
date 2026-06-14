@@ -112,14 +112,14 @@ export default function SEOManager() {
 
           <Field
             label="Site Başlığı (Title)"
-            tooltip="Google'da ve tarayıcı sekmesinde görünen ana başlık."
+            tooltip="Google'da ve tarayıcı sekmesinde görünen ana başlık. 50–60 karakter idealdir; içinde 'Mersin' ve 'optik/gözlük' geçmeli. Örn: 'Trend Optik Mersin | Gözlük & Güneş Gözlüğü'."
             value={DEFAULTS.siteTitle}
             hint={`${DEFAULTS.siteTitle.length}/60 karakter`}
           />
 
           <Field
             label="Site Açıklaması (Description)"
-            tooltip="Google sonucunda başlığın altındaki açıklama metni."
+            tooltip="Google sonucunda başlığın altındaki gri yazı. 150–160 karakter olmalı. Tıklamayı artıran, davet eden bir cümle yazın."
             value={DEFAULTS.siteDesc}
             textarea
             hint={`${DEFAULTS.siteDesc.length}/160 karakter`}
@@ -142,32 +142,32 @@ export default function SEOManager() {
 
           <Field
             label="İşletme Adı"
-            tooltip="Google'a bildirilen resmi işletme adı."
+            tooltip="Google'a bildirilen resmi ad. Google Haritalar / İşletme profilinizle birebir aynı olmalı. Farklı yazılırsa yerel aramada sıralamanızı olumsuz etkiler."
             value={DEFAULTS.businessName}
           />
 
           <Field
             label="Adres"
-            tooltip="Google Haritalar ile eşleşmesi gereken açık adres."
+            tooltip="Yerel aramada ('mersin optik', 'mersin gözlük') çıkmanız için kritik. Google Haritalar'daki adresle aynı yazın; farklı olursa yerel SEO zarar görür."
             value={DEFAULTS.street}
           />
 
           <div className="grid grid-cols-2 gap-4">
             <Field
               label="İlçe"
-              tooltip="İlçe adı."
+              tooltip="İlçe adı — yerel aramada kritik. Google Haritalar'daki ile aynı olmalı."
               value={DEFAULTS.district}
             />
             <Field
               label="Posta Kodu"
-              tooltip="5 haneli posta kodu."
+              tooltip="5 haneli posta kodu. PTT'nin resmi kodu ile aynı olmalı."
               value={DEFAULTS.postalCode}
             />
           </div>
 
           <Field
             label="Telefon"
-            tooltip="Uluslararası formatta telefon numarası."
+            tooltip="Tıklanınca arama başlatan numara. Başında +90 ile yazın. Google Haritalar'daki numara ile aynı olmalı."
             value={DEFAULTS.phone}
           />
         </div>
@@ -180,13 +180,13 @@ export default function SEOManager() {
 
           <Field
             label="Hafta İçi (Pzt–Cum)"
-            tooltip="Pazartesiden Cumaya çalışma saati."
+            tooltip="Google'da 'Açık/Kapalı' bilgisini gösterir ve arama sonuçlarında çalışma saatleri olarak listelenir. Doğru girin; yanlışsa müşteri memnuniyeti düşer."
             value={DEFAULTS.hoursWeekday}
           />
 
           <Field
             label="Cumartesi"
-            tooltip="Cumartesi çalışma saati."
+            tooltip="Cumartesi çalışma saati. Pazar kapalıysa bu alanı doldurup Pazar için alan eklememeniz yeterli."
             value={DEFAULTS.hoursSaturday}
           />
         </div>
@@ -199,19 +199,19 @@ export default function SEOManager() {
 
           <Field
             label="Instagram"
-            tooltip="Instagram hesabı linki."
+            tooltip="Instagram hesabınızın tam adresi. Google'a sosyal profilinizi tanıtır; markanızın doğrulanmasına yardımcı olur. Örn: https://instagram.com/trendoptikmersin"
             value={DEFAULTS.instagram}
           />
 
           <Field
             label="WhatsApp"
-            tooltip="WhatsApp direkt mesaj linki."
+            tooltip="WhatsApp linki. Müşterilerin mobil cihazlardan doğrudan yazmasını sağlar. Örn: https://wa.me/905312075818"
             value={DEFAULTS.whatsapp}
           />
 
           <Field
             label="Google Analytics ID"
-            tooltip="Site ziyaretçi istatistikleri için kullanılan ölçüm kimliği."
+            tooltip="G- ile başlayan ölçüm kimliği. Sitenizi ziyaret eden kişilerin nereden geldiğini, hangi ürünlere baktığını gösterir. Bilmiyorsanız dokunmayın."
             value={DEFAULTS.gaId}
           />
         </div>
