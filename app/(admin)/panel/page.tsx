@@ -1,21 +1,29 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { motion, AnimatePresence } from "framer-motion";
 import { Toaster } from "react-hot-toast";
-import { AlertTriangle } from "lucide-react";
-import DashboardHome from "@/components/admin/DashboardHome";
+import { AlertTriangle, Loader2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Sidebar from "@/components/admin/Sidebar";
-import ProductManager from "@/components/admin/ProductManager";
-import Radar from "@/components/admin/Radar";
-import OrderManager from "@/components/admin/OrderManager";
-import VIPCerts from "@/components/admin/VIPCerts";
-import LensRadar from "@/components/admin/LensRadar";
-import TelegramSettings from "@/components/admin/TelegramSettings";
-import BrandManager from "@/components/admin/BrandManager";
-import SEOManager from "@/components/admin/SEOManager";
+
+const TabLoader = () => (
+  <div className="flex items-center justify-center py-32 text-[var(--accent-gold)]">
+    <Loader2 className="w-8 h-8 animate-spin" />
+  </div>
+);
+
+const DashboardHome  = dynamic(() => import("@/components/admin/DashboardHome"),      { ssr: false, loading: TabLoader });
+const BrandManager   = dynamic(() => import("@/components/admin/BrandManager"),       { ssr: false, loading: TabLoader });
+const ProductManager = dynamic(() => import("@/components/admin/ProductManager"),     { ssr: false, loading: TabLoader });
+const Radar          = dynamic(() => import("@/components/admin/Radar"),              { ssr: false, loading: TabLoader });
+const OrderManager   = dynamic(() => import("@/components/admin/OrderManager"),       { ssr: false, loading: TabLoader });
+const VIPCerts       = dynamic(() => import("@/components/admin/VIPCerts"),           { ssr: false, loading: TabLoader });
+const LensRadar      = dynamic(() => import("@/components/admin/LensRadar"),          { ssr: false, loading: TabLoader });
+const TelegramSettings = dynamic(() => import("@/components/admin/TelegramSettings"), { ssr: false, loading: TabLoader });
+const SEOManager     = dynamic(() => import("@/components/admin/SEOManager"),         { ssr: false, loading: TabLoader });
 
 export default function AdminPanel() {
   const [activeTab, setActiveTab] = useState("home");

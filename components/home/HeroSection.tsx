@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useEffect } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 
@@ -17,9 +17,17 @@ export default function HeroSection() {
   const y = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
   const opacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
 
+  useEffect(() => {
+    const tryPlay = (ref: React.RefObject<HTMLVideoElement | null>) => {
+      ref.current?.play().catch(() => {});
+    };
+    tryPlay(desktopVideoRef);
+    tryPlay(mobileVideoRef);
+  }, []);
+
   const makeEndedHandler = (ref: React.RefObject<HTMLVideoElement | null>) => () => {
     setTimeout(() => {
-      ref.current?.play().catch(console.error);
+      ref.current?.play().catch(() => {});
     }, 10000);
   };
 
@@ -40,7 +48,7 @@ export default function HeroSection() {
           autoPlay
           muted
           playsInline
-          preload="none"
+          preload="metadata"
           onEnded={makeEndedHandler(desktopVideoRef)}
           className="hidden md:block absolute inset-0 w-full h-full object-cover"
         >
@@ -53,7 +61,7 @@ export default function HeroSection() {
           autoPlay
           muted
           playsInline
-          preload="none"
+          preload="metadata"
           onEnded={makeEndedHandler(mobileVideoRef)}
           className="block md:hidden absolute inset-0 w-full h-full object-cover"
         >
