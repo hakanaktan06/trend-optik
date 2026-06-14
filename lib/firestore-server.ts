@@ -11,6 +11,7 @@ export interface Brand {
   slug: string;
   order: number;
   logoUrl?: string;
+  logoBg?: string;
   createdAt?: any;
   updatedAt?: any;
 }
@@ -148,9 +149,10 @@ export async function getAllBrandsServer(): Promise<Brand[]> {
         slug: fields.slug?.stringValue || "",
         order: fields.order?.integerValue ? parseInt(fields.order.integerValue, 10) : 999,
         logoUrl: fields.logoUrl?.stringValue || "",
+        logoBg: fields.logoBg?.stringValue || "",
       };
     });
-    
+
     return brands.sort((a: Brand, b: Brand) => a.order - b.order);
   } catch (error) {
     console.error("Server-side brands fetch error:", error);
