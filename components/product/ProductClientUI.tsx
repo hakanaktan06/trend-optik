@@ -291,9 +291,9 @@ export default function ProductClientUI({ product, related, brandName }: Product
             </div>
 
             {product.isFeatured && (
-              <div className="absolute top-2 left-2 z-20">
-                <div className="px-2.5 py-1 rounded-full bg-black/70 border border-[var(--accent-gold)]/25 backdrop-blur-sm">
-                  <span className="text-[8px] font-bold uppercase tracking-[0.2em] text-[var(--accent-gold)]">Trend Ürün</span>
+              <div className="absolute top-3 left-3 z-20">
+                <div className="px-2 py-px rounded bg-black/60 border border-[var(--accent-gold)]/30 backdrop-blur-sm">
+                  <span className="text-[8px] font-bold uppercase tracking-[0.22em] text-[var(--accent-gold)]">Trend Ürün</span>
                 </div>
               </div>
             )}
