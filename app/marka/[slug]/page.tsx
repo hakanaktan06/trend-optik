@@ -83,7 +83,7 @@ export default async function BrandPage({ params }: Props) {
         <div className="mb-12 text-center md:text-left flex flex-col md:flex-row items-center gap-8 border-b border-white/10 pb-8">
           {brand.logoUrl && (
             <div
-              className="w-32 h-32 relative rounded-2xl flex-shrink-0 flex items-center justify-center p-4"
+              className="w-32 h-32 relative rounded-2xl overflow-hidden flex-shrink-0 flex items-center justify-center p-4"
               style={{ background: brand.logoBg || "#ffffff" }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}

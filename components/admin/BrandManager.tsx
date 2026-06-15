@@ -347,7 +347,7 @@ export default function BrandManager() {
                           <td className="p-3 font-medium text-white/50">{b.order}</td>
                           <td className="p-3">
                             {b.logoUrl ? (
-                              <div className="w-10 h-10 rounded-lg flex items-center justify-center p-1" style={{ background: b.logoBg || "#ffffff" }}>
+                              <div className="w-10 h-10 rounded-lg overflow-hidden flex items-center justify-center p-1" style={{ background: b.logoBg || "#ffffff" }}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src={b.logoUrl} alt={b.name} className="w-full h-full object-contain" />
                               </div>
