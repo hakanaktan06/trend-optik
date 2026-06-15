@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { Search } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight } from "lucide-react";
 import OrderLookup from "@/components/home/OrderLookup";
 import { Product, Brand } from "@/lib/firestore-server";
 import PremiumProductCard from "@/components/product/PremiumProductCard";
@@ -28,6 +28,33 @@ export default function CatalogClient({ initialProducts, brands }: { initialProd
     return b ? b.name : brandId;
   };
 
+  // ── Marka filtre şeridi: PC'de yön tuşlarıyla yana kaydırma ──
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [stripOverflow, setStripOverflow] = useState(false);
+  const [stripAtStart, setStripAtStart] = useState(true);
+  const [stripAtEnd, setStripAtEnd] = useState(false);
+
+  const updateStrip = () => {
+    const el = stripRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    setStripOverflow(max > 4);
+    setStripAtStart(el.scrollLeft <= 2);
+    setStripAtEnd(el.scrollLeft >= max - 2);
+  };
+
+  const scrollStrip = (dir: number) => {
+    const el = stripRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * Math.max(220, el.clientWidth * 0.7), behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    updateStrip();
+    window.addEventListener("resize", updateStrip);
+    return () => window.removeEventListener("resize", updateStrip);
+  }, [brands.length]);
+
   return (
     <>
       <div className="container-premium">
@@ -47,34 +74,63 @@ export default function CatalogClient({ initialProducts, brands }: { initialProd
         </div>
 
         {/* Filters */}
-        <div className="flex flex-col md:flex-row justify-between items-center gap-6 mb-12">
-          <div className="flex gap-2 p-1.5 bg-white/5 rounded-full border border-white/10 overflow-x-auto md:overflow-visible md:flex-wrap max-w-full scrollbar-hide">
-            <button
-              onClick={() => setFilter("all")}
-              className={`px-6 py-2.5 rounded-full text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all whitespace-nowrap ${
-                filter === "all" 
-                ? "bg-[var(--accent-gold)] text-black shadow-[0_0_15px_rgba(201,169,110,0.4)]" 
-                : "text-white/40 hover:text-white"
-              }`}
-            >
-              Tümü
-            </button>
-            {brands.map((brand) => (
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+          {/* Marka filtreleri — PC'de yön tuşlarıyla kaydırılabilir tek sıra */}
+          <div className="flex items-center gap-2 w-full md:w-auto md:max-w-[calc(100%-22rem)] min-w-0">
+            {stripOverflow && (
               <button
-                key={brand.id}
-                onClick={() => setFilter(brand.id)}
+                onClick={() => scrollStrip(-1)}
+                disabled={stripAtStart}
+                aria-label="Markaları sola kaydır"
+                className="hidden md:flex shrink-0 w-9 h-9 rounded-full items-center justify-center bg-white/5 border border-white/10 text-white/70 transition-all duration-300 hover:bg-[var(--accent-gold)] hover:text-black hover:border-[var(--accent-gold)] active:scale-95 disabled:opacity-30 disabled:pointer-events-none"
+              >
+                <ChevronLeft size={18} />
+              </button>
+            )}
+
+            <div
+              ref={stripRef}
+              onScroll={updateStrip}
+              className="flex gap-2 p-1.5 bg-white/5 rounded-full border border-white/10 overflow-x-auto max-w-full scrollbar-hide scroll-smooth"
+            >
+              <button
+                onClick={() => setFilter("all")}
                 className={`px-6 py-2.5 rounded-full text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all whitespace-nowrap ${
-                  filter === brand.id 
-                  ? "bg-[var(--accent-gold)] text-black shadow-[0_0_15px_rgba(201,169,110,0.4)]" 
+                  filter === "all"
+                  ? "bg-[var(--accent-gold)] text-black shadow-[0_0_15px_rgba(201,169,110,0.4)]"
                   : "text-white/40 hover:text-white"
                 }`}
               >
-                {brand.name}
+                Tümü
               </button>
-            ))}
+              {brands.map((brand) => (
+                <button
+                  key={brand.id}
+                  onClick={() => setFilter(brand.id)}
+                  className={`px-6 py-2.5 rounded-full text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all whitespace-nowrap ${
+                    filter === brand.id
+                    ? "bg-[var(--accent-gold)] text-black shadow-[0_0_15px_rgba(201,169,110,0.4)]"
+                    : "text-white/40 hover:text-white"
+                  }`}
+                >
+                  {brand.name}
+                </button>
+              ))}
+            </div>
+
+            {stripOverflow && (
+              <button
+                onClick={() => scrollStrip(1)}
+                disabled={stripAtEnd}
+                aria-label="Markaları sağa kaydır"
+                className="hidden md:flex shrink-0 w-9 h-9 rounded-full items-center justify-center bg-white/5 border border-white/10 text-white/70 transition-all duration-300 hover:bg-[var(--accent-gold)] hover:text-black hover:border-[var(--accent-gold)] active:scale-95 disabled:opacity-30 disabled:pointer-events-none"
+              >
+                <ChevronRight size={18} />
+              </button>
+            )}
           </div>
 
-          <div className="relative w-full md:w-80 group">
+          <div className="relative w-full md:w-80 md:shrink-0 group">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20 group-focus-within:text-[var(--accent-gold)] transition-colors" />
             <input 
               type="text" 
