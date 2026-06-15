@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import PremiumProductCard from "@/components/product/PremiumProductCard";
@@ -66,6 +66,56 @@ function ShowcaseSection({
     return () => { if (autoRef.current) clearInterval(autoRef.current); };
   }, [totalPages]);
 
+  // ── Desktop carousel (side arrows + 30s auto-advance) ──
+  const deskRef = useRef<HTMLDivElement>(null);
+  const deskAutoRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [deskOverflow, setDeskOverflow] = useState(false);
+  const [deskAtStart, setDeskAtStart] = useState(true);
+  const [deskAtEnd, setDeskAtEnd] = useState(false);
+
+  const deskStepAmount = (el: HTMLDivElement) => {
+    const first = el.firstElementChild as HTMLElement | null;
+    const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+    return first ? first.offsetWidth + gap : el.clientWidth;
+  };
+
+  const stepDesktop = (dir: number) => {
+    const el = deskRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * deskStepAmount(el), behavior: "smooth" });
+  };
+
+  const updateDesk = () => {
+    const el = deskRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setDeskOverflow(maxScroll > 4);
+    setDeskAtStart(el.scrollLeft <= 2);
+    setDeskAtEnd(el.scrollLeft >= maxScroll - 2);
+  };
+
+  useEffect(() => {
+    updateDesk();
+    window.addEventListener("resize", updateDesk);
+    return () => window.removeEventListener("resize", updateDesk);
+  }, [products.length]);
+
+  useEffect(() => {
+    if (deskAutoRef.current) clearInterval(deskAutoRef.current);
+    deskAutoRef.current = setInterval(() => {
+      const el = deskRef.current;
+      if (!el) return;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll <= 4) return;
+      if (el.scrollLeft >= maxScroll - 2) {
+        el.scrollTo({ left: 0, behavior: "smooth" });
+      } else {
+        el.scrollBy({ left: deskStepAmount(el), behavior: "smooth" });
+      }
+    }, 30000);
+    return () => { if (deskAutoRef.current) clearInterval(deskAutoRef.current); };
+  }, [products.length]);
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 24 }}
@@ -113,19 +163,47 @@ function ShowcaseSection({
         )}
       </div>
 
-      {/* Desktop: 3-column grid */}
-      <div className="hidden md:grid md:grid-cols-3 gap-6 lg:gap-8">
-        {products.map((product, idx) => (
-          <motion.div
-            key={product.id}
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.55, delay: idx * 0.06 }}
-          >
-            <PremiumProductCard product={product} brandName={getBrandName(product.brandId)} />
-          </motion.div>
-        ))}
+      {/* Desktop: arrow-navigated carousel (3 per view, 4 on xl) */}
+      <div className="hidden md:block relative">
+        {deskOverflow && (
+          <>
+            <button
+              onClick={() => stepDesktop(-1)}
+              disabled={deskAtStart}
+              aria-label="Önceki ürünler"
+              className="absolute -left-3 lg:-left-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full flex items-center justify-center bg-[#0a0a0a]/80 backdrop-blur-md border border-white/10 text-white shadow-lg shadow-black/40 transition-all duration-300 hover:bg-[var(--accent-gold)] hover:text-black hover:border-[var(--accent-gold)] hover:scale-105 active:scale-95 disabled:opacity-0 disabled:pointer-events-none"
+            >
+              <ChevronLeft size={20} />
+            </button>
+            <button
+              onClick={() => stepDesktop(1)}
+              disabled={deskAtEnd}
+              aria-label="Sonraki ürünler"
+              className="absolute -right-3 lg:-right-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full flex items-center justify-center bg-[#0a0a0a]/80 backdrop-blur-md border border-white/10 text-white shadow-lg shadow-black/40 transition-all duration-300 hover:bg-[var(--accent-gold)] hover:text-black hover:border-[var(--accent-gold)] hover:scale-105 active:scale-95 disabled:opacity-0 disabled:pointer-events-none"
+            >
+              <ChevronRight size={20} />
+            </button>
+          </>
+        )}
+
+        <div
+          ref={deskRef}
+          onScroll={updateDesk}
+          className="flex gap-6 lg:gap-8 overflow-x-auto scrollbar-hide snap-x snap-mandatory"
+        >
+          {products.map((product, idx) => (
+            <motion.div
+              key={product.id}
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.55, delay: Math.min(idx, 5) * 0.06 }}
+              className="snap-start shrink-0 w-[calc((100%-3rem)/3)] lg:w-[calc((100%-4rem)/3)] xl:w-[calc((100%-6rem)/4)]"
+            >
+              <PremiumProductCard product={product} brandName={getBrandName(product.brandId)} />
+            </motion.div>
+          ))}
+        </div>
       </div>
     </motion.div>
   );

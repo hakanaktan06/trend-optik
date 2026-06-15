@@ -48,7 +48,7 @@ export default function CatalogClient({ initialProducts, brands }: { initialProd
 
         {/* Filters */}
         <div className="flex flex-col md:flex-row justify-between items-center gap-6 mb-12">
-          <div className="flex gap-2 p-1.5 bg-white/5 rounded-full border border-white/10 overflow-x-auto max-w-full scrollbar-hide">
+          <div className="flex gap-2 p-1.5 bg-white/5 rounded-full border border-white/10 overflow-x-auto md:overflow-visible md:flex-wrap max-w-full scrollbar-hide">
             <button
               onClick={() => setFilter("all")}
               className={`px-6 py-2.5 rounded-full text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all whitespace-nowrap ${
@@ -87,7 +87,7 @@ export default function CatalogClient({ initialProducts, brands }: { initialProd
         </div>
 
         {/* Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6 mb-24">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6 mb-24">
           {filtered.map((product, idx) => (
             <motion.div
               key={product.id}
