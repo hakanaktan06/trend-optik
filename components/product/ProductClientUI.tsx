@@ -36,6 +36,7 @@ function getTouchDist(touches: React.TouchList) {
 export default function ProductClientUI({ product, related, brandName }: ProductClientUIProps) {
   const [activeImage, setActiveImage] = useState(0);
   const [mainDir, setMainDir] = useState(0);
+  const [descExpanded, setDescExpanded] = useState(false);
 
   /* lightbox */
   const [lbOpen, setLbOpen] = useState(false);
@@ -55,6 +56,8 @@ export default function ProductClientUI({ product, related, brandName }: Product
 
   const images = product.images?.length > 0 ? product.images : ["/placeholder.png"];
   const isOutOfStock = product.stock <= 0;
+  const rawDesc = product.description || "Zarafetin ve kalitenin buluştuğu bu özel tasarım, göz sağlığınızı korurken stilinize eşsiz bir dokunuş katıyor. En yüksek kalite materyallerle üretilmiştir.";
+  const isLongDesc = rawDesc.length > 150;
   const whatsappLink = `https://wa.me/905312075818?text=${encodeURIComponent(
     `Merhaba, "${product.name} ${product.model}" ürünü hakkında bilgi almak istiyorum.\n\nÜrün Linki: https://trendoptikmersin.com/product/${product.id}`
   )}`;
@@ -348,10 +351,19 @@ export default function ProductClientUI({ product, related, brandName }: Product
           </div>
 
           <div className="space-y-6 md:space-y-8 mb-10">
-            <p className="text-white/60 font-light leading-relaxed text-base md:text-lg">
-              {product.description ||
-                "Zarafetin ve kalitenin buluştuğu bu özel tasarım, göz sağlığınızı korurken stilinize eşsiz bir dokunuş katıyor. En yüksek kalite materyallerle üretilmiştir."}
-            </p>
+            <div>
+              <p className="text-white/60 font-light leading-relaxed text-base md:text-lg">
+                {isLongDesc && !descExpanded ? rawDesc.slice(0, 150) + "..." : rawDesc}
+              </p>
+              {isLongDesc && (
+                <button
+                  onClick={() => setDescExpanded(v => !v)}
+                  className="mt-2 text-[var(--accent-gold)] text-sm font-semibold hover:underline block"
+                >
+                  {descExpanded ? "Daha Az Göster" : "Daha Fazla Göster"}
+                </button>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 gap-4">
               {[
