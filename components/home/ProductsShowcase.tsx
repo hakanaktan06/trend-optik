@@ -7,11 +7,141 @@ import { motion } from "framer-motion";
 import PremiumProductCard from "@/components/product/PremiumProductCard";
 import { Product, Brand } from "@/lib/firestore-server";
 
-export default function ProductsShowcase({ initialProducts = [], brands = [] }: { initialProducts?: Product[], brands?: Brand[] }) {
+const SECTIONS = [
+  { key: "vitrin",            label: "Vitrin Koleksiyonu" },
+  { key: "ikonik",            label: "İkonik Modeller" },
+  { key: "yeni-sezon",        label: "Yeni Sezon" },
+  { key: "editor",            label: "Editör Seçkisi" },
+  { key: "sinirli-stok",      label: "Sınırlı Stok" },
+  { key: "gunes-koleksiyonu", label: "Güneş Koleksiyonu" },
+];
+
+// ────────────────────────────────────────────────────────────────────
+// Reusable section: mobile carousel (2 per page) + desktop 3-col grid
+// ────────────────────────────────────────────────────────────────────
+function ShowcaseSection({
+  title,
+  products,
+  getBrandName,
+}: {
+  title: string;
+  products: Product[];
+  getBrandName: (id: string) => string;
+}) {
+  const [page, setPage] = useState(0);
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const autoRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const groups: Product[][] = [];
+  for (let i = 0; i < products.length; i += 2) {
+    groups.push(products.slice(i, i + 2));
+  }
+  const totalPages = groups.length;
+
+  const goTo = (p: number) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    el.scrollTo({ left: p * el.clientWidth, behavior: "smooth" });
+    setPage(p);
+  };
+
+  const handleScroll = () => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const p = Math.round(el.scrollLeft / el.clientWidth);
+    setPage(Math.max(0, Math.min(p, totalPages - 1)));
+  };
+
+  useEffect(() => {
+    if (autoRef.current) clearInterval(autoRef.current);
+    if (totalPages <= 1) return;
+    autoRef.current = setInterval(() => {
+      setPage(prev => {
+        const next = (prev + 1) % totalPages;
+        const el = carouselRef.current;
+        if (el) el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+        return next;
+      });
+    }, 30000);
+    return () => { if (autoRef.current) clearInterval(autoRef.current); };
+  }, [totalPages]);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      transition={{ duration: 0.7 }}
+    >
+      {/* Section heading */}
+      <div className="mb-5">
+        <h3 className="text-lg md:text-2xl font-bold text-white tracking-tight">{title}</h3>
+        <div className="h-[2px] w-10 bg-[var(--accent-gold)] mt-2 rounded-full" />
+      </div>
+
+      {/* Mobile: 2-card carousel */}
+      <div className="md:hidden">
+        <div
+          ref={carouselRef}
+          onScroll={handleScroll}
+          className="flex overflow-x-auto scrollbar-hide snap-x snap-mandatory"
+        >
+          {groups.map((group, gi) => (
+            <div key={gi} className="flex gap-3 w-full flex-shrink-0 snap-start">
+              {group.map(product => (
+                <div key={product.id} className="flex-1 min-w-0">
+                  <PremiumProductCard product={product} brandName={getBrandName(product.brandId)} />
+                </div>
+              ))}
+              {group.length === 1 && <div className="flex-1" />}
+            </div>
+          ))}
+        </div>
+
+        {totalPages > 1 && (
+          <div className="flex justify-center gap-1.5 mt-4">
+            {groups.map((_, i) => (
+              <button
+                key={i}
+                onClick={() => goTo(i)}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  i === page ? "w-5 bg-[var(--accent-gold)]" : "w-1.5 bg-white/25 hover:bg-white/40"
+                }`}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Desktop: 3-column grid */}
+      <div className="hidden md:grid md:grid-cols-3 gap-6 lg:gap-8">
+        {products.map((product, idx) => (
+          <motion.div
+            key={product.id}
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.55, delay: idx * 0.06 }}
+          >
+            <PremiumProductCard product={product} brandName={getBrandName(product.brandId)} />
+          </motion.div>
+        ))}
+      </div>
+    </motion.div>
+  );
+}
+
+// ────────────────────────────────────────────────────────────────────
+// Main component
+// ────────────────────────────────────────────────────────────────────
+export default function ProductsShowcase({
+  initialProducts = [],
+  brands = [],
+}: {
+  initialProducts?: Product[];
+  brands?: Brand[];
+}) {
   const [activeBrand, setActiveBrand] = useState<string>("all");
-  const [vitrinPage, setVitrinPage] = useState(0);
-  const vitrinCarouselRef = useRef<HTMLDivElement>(null);
-  const autoScrollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const brandsWithProducts = brands.filter(brand =>
     initialProducts.some(p => p.brandId === brand.id || p.brandId === brand.slug || p.brandId === brand.name)
@@ -21,55 +151,24 @@ export default function ProductsShowcase({ initialProducts = [], brands = [] }: 
     ? initialProducts
     : initialProducts.filter(p => p.brandId === activeBrand);
 
-  const vitrinProducts = filtered.filter(p => p.isFeatured);
-  const otherProducts = filtered.filter(p => !p.isFeatured);
-
-  // Group vitrin products into pairs for mobile carousel
-  const vitrinGroups: Product[][] = [];
-  for (let i = 0; i < vitrinProducts.length; i += 2) {
-    vitrinGroups.push(vitrinProducts.slice(i, i + 2));
-  }
-  const totalVitrinPages = vitrinGroups.length;
-
   const getBrandName = (brandId: string) => {
     const b = brands.find(br => br.id === brandId || br.slug === brandId || br.name === brandId);
     return b ? b.name : brandId;
   };
 
-  const goToVitrinPage = (page: number) => {
-    const el = vitrinCarouselRef.current;
-    if (!el) return;
-    el.scrollTo({ left: page * el.clientWidth, behavior: "smooth" });
-    setVitrinPage(page);
-  };
+  // Products for each named section
+  const sectionProducts = SECTIONS.map(s => ({
+    ...s,
+    products: filtered.filter(p => {
+      if (s.key === "vitrin") return p.showcase === "vitrin" || (!p.showcase && p.isFeatured);
+      return p.showcase === s.key;
+    }),
+  }));
 
-  const handleVitrinScroll = () => {
-    const el = vitrinCarouselRef.current;
-    if (!el) return;
-    const page = Math.round(el.scrollLeft / el.clientWidth);
-    setVitrinPage(Math.max(0, Math.min(page, totalVitrinPages - 1)));
-  };
+  // Products not assigned to any section
+  const otherProducts = filtered.filter(p => !p.showcase && !p.isFeatured && p.status === "published");
 
-  // Reset carousel when brand filter changes
-  useEffect(() => {
-    setVitrinPage(0);
-    if (vitrinCarouselRef.current) vitrinCarouselRef.current.scrollLeft = 0;
-  }, [activeBrand]);
-
-  // Auto-scroll every 30 seconds
-  useEffect(() => {
-    if (autoScrollRef.current) clearInterval(autoScrollRef.current);
-    if (totalVitrinPages <= 1) return;
-    autoScrollRef.current = setInterval(() => {
-      setVitrinPage(p => {
-        const next = (p + 1) % totalVitrinPages;
-        const el = vitrinCarouselRef.current;
-        if (el) el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
-        return next;
-      });
-    }, 30000);
-    return () => { if (autoScrollRef.current) clearInterval(autoScrollRef.current); };
-  }, [totalVitrinPages, activeBrand]);
+  const hasAnything = sectionProducts.some(s => s.products.length > 0) || otherProducts.length > 0;
 
   return (
     <section id="koleksiyon" className="py-16 md:py-24 bg-[#050505] relative overflow-hidden">
@@ -130,118 +229,58 @@ export default function ProductsShowcase({ initialProducts = [], brands = [] }: 
           ))}
         </motion.div>
 
-        {filtered.length > 0 ? (
-          <>
-            {/* Vitrin Ürünleri */}
-            {vitrinProducts.length > 0 && (
+        {hasAnything ? (
+          <div className="space-y-16 md:space-y-20">
+
+            {/* Named sections */}
+            {sectionProducts.map(s =>
+              s.products.length > 0 ? (
+                <ShowcaseSection
+                  key={s.key}
+                  title={s.label}
+                  products={s.products}
+                  getBrandName={getBrandName}
+                />
+              ) : null
+            )}
+
+            {/* Other products without a section */}
+            {otherProducts.length > 0 && (
               <motion.div
                 initial={{ opacity: 0 }}
                 whileInView={{ opacity: 1 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.8 }}
               >
-                {/* Mobile: swipeable carousel, 2 cards per page */}
-                <div className="md:hidden">
-                  <div
-                    ref={vitrinCarouselRef}
-                    onScroll={handleVitrinScroll}
-                    className="flex overflow-x-auto scrollbar-hide snap-x snap-mandatory"
-                  >
-                    {vitrinGroups.map((group, groupIdx) => (
-                      <div key={groupIdx} className="flex gap-3 w-full flex-shrink-0 snap-start">
-                        {group.map(product => (
-                          <div key={product.id} className="flex-1 min-w-0">
-                            <PremiumProductCard
-                              product={product}
-                              brandName={getBrandName(product.brandId)}
-                            />
-                          </div>
-                        ))}
-                        {group.length === 1 && <div className="flex-1" />}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Dot indicators */}
-                  {totalVitrinPages > 1 && (
-                    <div className="flex justify-center gap-1.5 mt-5">
-                      {vitrinGroups.map((_, i) => (
-                        <button
-                          key={i}
-                          onClick={() => goToVitrinPage(i)}
-                          className={`h-1.5 rounded-full transition-all duration-300 ${
-                            i === vitrinPage
-                              ? "w-5 bg-[var(--accent-gold)]"
-                              : "w-1.5 bg-white/25 hover:bg-white/40"
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  )}
+                <div className="mb-8 flex items-center gap-4">
+                  <div className="h-px flex-1 bg-white/10" />
+                  <span className="text-white/30 text-[10px] tracking-[0.4em] uppercase font-bold shrink-0">Tüm Koleksiyon</span>
+                  <div className="h-px flex-1 bg-white/10" />
                 </div>
-
-                {/* Desktop: 3-column grid */}
-                <div className="hidden md:grid md:grid-cols-3 gap-6 lg:gap-8">
-                  {vitrinProducts.map((product, idx) => (
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 md:gap-8">
+                  {otherProducts.map((product, idx) => (
                     <motion.div
                       key={product.id}
-                      initial={{ opacity: 0, y: 30 }}
+                      initial={{ opacity: 0, y: 24 }}
                       whileInView={{ opacity: 1, y: 0 }}
                       viewport={{ once: true }}
-                      transition={{ duration: 0.6, delay: idx * 0.08 }}
+                      transition={{ duration: 0.55, delay: idx * 0.05 }}
+                      className="focus-reveal"
                     >
-                      <PremiumProductCard
-                        product={product}
-                        brandName={getBrandName(product.brandId)}
-                      />
+                      <PremiumProductCard product={product} brandName={getBrandName(product.brandId)} />
                     </motion.div>
                   ))}
                 </div>
               </motion.div>
             )}
 
-            {/* Tüm Koleksiyon — vitrin olmayan ürünler */}
-            {otherProducts.length > 0 && (
-              <>
-                <div className="mt-20 mb-10 flex items-center gap-4">
-                  <div className="h-px flex-1 bg-white/10" />
-                  <span className="text-white/30 text-[10px] tracking-[0.4em] uppercase font-bold shrink-0">
-                    {vitrinProducts.length > 0 ? "Tüm Koleksiyon" : "Koleksiyon"}
-                  </span>
-                  <div className="h-px flex-1 bg-white/10" />
-                </div>
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  whileInView={{ opacity: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.8 }}
-                  className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 md:gap-8"
-                >
-                  {otherProducts.map((product, idx) => (
-                    <motion.div
-                      key={product.id}
-                      initial={{ opacity: 0, y: 30 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.6, delay: idx * 0.08 }}
-                      className="focus-reveal"
-                    >
-                      <PremiumProductCard
-                        product={product}
-                        brandName={getBrandName(product.brandId)}
-                      />
-                    </motion.div>
-                  ))}
-                </motion.div>
-              </>
-            )}
-
+            {/* Tüm Ürünler link */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              transition={{ duration: 0.8, delay: 0.4 }}
-              className="mt-16 text-center"
+              transition={{ duration: 0.8 }}
+              className="text-center"
             >
               <Link
                 href="/katalog"
@@ -250,7 +289,7 @@ export default function ProductsShowcase({ initialProducts = [], brands = [] }: 
                 Tüm Ürünler <ArrowRight size={18} />
               </Link>
             </motion.div>
-          </>
+          </div>
         ) : (
           <div className="text-center py-20 px-6 border border-dashed border-white/10 rounded-3xl mx-auto max-w-2xl glass">
             <p className="text-white/40 font-light mb-6">

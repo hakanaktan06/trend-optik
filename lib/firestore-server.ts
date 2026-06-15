@@ -25,6 +25,7 @@ export interface Product {
   description?: string;
   stock: number;
   isFeatured?: boolean;
+  showcase?: string;
   status: 'published' | 'draft';
   source: 'manual';
   type?: 'kadin' | 'erkek' | 'cocuk' | 'gunes' | 'optik' | 'unisex' | null;
@@ -70,6 +71,7 @@ export async function getProductServer(id: string): Promise<Product | null> {
       description: fields.description?.stringValue || fields.desc?.stringValue || "",
       stock: fields.stock?.integerValue ? parseInt(fields.stock.integerValue, 10) : 0,
       isFeatured: fields.isFeatured?.booleanValue || false,
+      showcase: fields.showcase?.stringValue || "",
       status: fields.status?.stringValue === 'draft' ? 'draft' : 'published',
       source: 'manual',
       type: fields.type?.stringValue || null,
@@ -115,6 +117,7 @@ export async function getAllProductsServer(): Promise<Product[]> {
         description: fields.description?.stringValue || fields.desc?.stringValue || "",
         stock: fields.stock?.integerValue ? parseInt(fields.stock.integerValue, 10) : 0,
         isFeatured: fields.isFeatured?.booleanValue || false,
+        showcase: fields.showcase?.stringValue || "",
         status: fields.status?.stringValue === 'draft' ? 'draft' : 'published',
         source: 'manual',
         type: fields.type?.stringValue || null,

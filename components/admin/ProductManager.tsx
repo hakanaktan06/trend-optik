@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Plus, ListFilter, Star, Trash2, Pencil, Loader2, Glasses, Minus, PlusCircle, Copy, GripVertical, Image as ImageIcon, X, ZoomIn } from "lucide-react";
+import { Plus, ListFilter, Trash2, Pencil, Loader2, Glasses, Minus, Copy, GripVertical, Image as ImageIcon, X, ZoomIn } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 interface Brand {
@@ -20,40 +20,49 @@ interface Product {
   description: string;
   stock: number;
   isFeatured: boolean;
+  showcase: string;
   status: 'published' | 'draft';
   source: 'manual';
   type?: 'kadin' | 'erkek' | 'cocuk' | 'gunes' | 'optik' | 'unisex' | null;
 }
+
+const SHOWCASE_OPTIONS = [
+  { value: "",                  label: "— Bölüm Yok" },
+  { value: "vitrin",            label: "Vitrin Koleksiyonu" },
+  { value: "ikonik",            label: "İkonik Modeller" },
+  { value: "yeni-sezon",        label: "Yeni Sezon" },
+  { value: "editor",            label: "Editör Seçkisi" },
+  { value: "sinirli-stok",      label: "Sınırlı Stok" },
+  { value: "gunes-koleksiyonu", label: "Güneş Koleksiyonu" },
+] as const;
 
 export default function ProductManager() {
   const [products, setProducts] = useState<Product[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
-  
+
   // Form State
   const [editId, setEditId] = useState<string | null>(null);
   const [pName, setPName] = useState("");
-  const [pBrandName, setPBrandName] = useState(""); // Typed brand name
+  const [pBrandName, setPBrandName] = useState("");
   const [pModel, setPModel] = useState("");
   const [pImages, setPImages] = useState<string[]>([]);
   const [pDesc, setPDesc] = useState("");
   const [pStock, setPStock] = useState<number>(0);
-  const [pIsFeatured, setPIsFeatured] = useState(false);
-  const [pStatus, setPStatus] = useState<'published'|'draft'>('published');
+  const [pShowcase, setPShowcase] = useState("");
+  const [pStatus, setPStatus] = useState<'published' | 'draft'>('published');
   const [pType, setPType] = useState<Product['type']>('' as any);
   const [pSeoTitle, setPSeoTitle] = useState("");
   const [pSeoDesc, setPSeoDesc] = useState("");
   const [seoOpen, setSeoOpen] = useState(false);
-  
+
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [previewImg, setPreviewImg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const MAX_IMAGES = 5;
-
-  // Rate-limiting for toasts
   const lastActionTime = useRef<number>(0);
 
   useEffect(() => {
@@ -83,14 +92,14 @@ export default function ProductManager() {
         const p = d.data();
         let images = p.images || [];
         if (images.length === 0 && p.img) images = [p.img];
-        
-        data.push({ 
-          id: d.id, 
+        data.push({
+          id: d.id,
           ...p,
           images,
           stock: p.stock || 0,
           status: p.status || 'published',
-          brandId: p.brandId || p.brand || ""
+          brandId: p.brandId || p.brand || "",
+          showcase: p.showcase || "",
         });
       });
       setProducts(data);
@@ -101,14 +110,11 @@ export default function ProductManager() {
     }
   };
 
-  const generateSlug = (name: string) => {
-    return name
-      .toLowerCase()
+  const generateSlug = (name: string) =>
+    name.toLowerCase()
       .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ç/g, 'c')
       .replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-  };
 
-  /* Canvas sıkıştırma — telefon fotoğraflarını ~200KB'a indirir, yükleme 5-10x hızlanır */
   const compressImage = (file: File): Promise<Blob> =>
     new Promise((resolve, reject) => {
       const img = new Image();
@@ -161,7 +167,6 @@ export default function ProductManager() {
       const signData = await signRes.json();
       if (signData.error) throw new Error(signData.error);
 
-      /* Sıkıştır + paralel yükle */
       const uploadedUrls = await Promise.all(
         toUpload.map(async (file) => {
           const compressed = await compressImage(file);
@@ -171,10 +176,7 @@ export default function ProductManager() {
           fd.append("timestamp", signData.timestamp);
           fd.append("signature", signData.signature);
           fd.append("folder", signData.folder);
-          const res = await fetch(`https://api.cloudinary.com/v1_1/${signData.cloudName}/image/upload`, {
-            method: "POST",
-            body: fd,
-          });
+          const res = await fetch(`https://api.cloudinary.com/v1_1/${signData.cloudName}/image/upload`, { method: "POST", body: fd });
           const data = await res.json();
           if (!data.secure_url) throw new Error(data.error?.message || "Yükleme başarısız");
           return data.secure_url as string;
@@ -196,7 +198,6 @@ export default function ProductManager() {
     setPImages((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Drag to reorder images
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
 
   const handleDragStart = (e: React.DragEvent, index: number) => {
@@ -207,7 +208,6 @@ export default function ProductManager() {
   const handleDrop = (e: React.DragEvent, targetIdx: number) => {
     e.preventDefault();
     if (draggedIdx === null || draggedIdx === targetIdx) return;
-    
     const newImages = [...pImages];
     const item = newImages.splice(draggedIdx, 1)[0];
     newImages.splice(targetIdx, 0, item);
@@ -217,18 +217,9 @@ export default function ProductManager() {
 
   const resetForm = () => {
     setEditId(null);
-    setPName("");
-    setPBrandName("");
-    setPModel("");
-    setPImages([]);
-    setPDesc("");
-    setPStock(0);
-    setPIsFeatured(false);
-    setPStatus("published");
-    setPType('' as any);
-    setPSeoTitle("");
-    setPSeoDesc("");
-    setSeoOpen(false);
+    setPName(""); setPBrandName(""); setPModel(""); setPImages([]);
+    setPDesc(""); setPStock(0); setPShowcase(""); setPStatus("published");
+    setPType('' as any); setPSeoTitle(""); setPSeoDesc(""); setSeoOpen(false);
   };
 
   const handleSave = async () => {
@@ -239,13 +230,11 @@ export default function ProductManager() {
     setIsSaving(true);
     const saveToastId = toast.loading("Kaydediliyor...");
     try {
-      // Auto-create brand if it doesn't exist
       let finalBrandId = pBrandName;
       const existingBrand = brands.find(b => b.name.toLowerCase() === pBrandName.trim().toLowerCase());
       if (existingBrand) {
         finalBrandId = existingBrand.id;
       } else {
-        // Create brand
         const newBrandDoc = await addDoc(collection(db, "brands"), {
           name: pBrandName.trim(),
           slug: generateSlug(pBrandName.trim()),
@@ -255,22 +244,23 @@ export default function ProductManager() {
           updatedAt: serverTimestamp()
         });
         finalBrandId = newBrandDoc.id;
-        loadBrands(); // refresh brands
+        loadBrands();
       }
 
       const payload: any = {
-        name: pName, 
-        brandId: finalBrandId, 
-        model: pModel, 
+        name: pName,
+        brandId: finalBrandId,
+        model: pModel,
         images: pImages,
-        description: pDesc, 
+        description: pDesc,
         stock: pStock,
-        isFeatured: pIsFeatured,
+        showcase: pShowcase,
+        isFeatured: pShowcase === "vitrin",
         status: pStatus,
         source: 'manual',
         updatedAt: serverTimestamp()
       };
-      
+
       if (pType && pType !== ('' as any)) {
         payload.type = pType;
       } else {
@@ -283,10 +273,7 @@ export default function ProductManager() {
       if (editId) {
         await updateDoc(doc(db, "products", editId), payload);
       } else {
-        await addDoc(collection(db, "products"), {
-          ...payload,
-          createdAt: serverTimestamp()
-        });
+        await addDoc(collection(db, "products"), { ...payload, createdAt: serverTimestamp() });
       }
       resetForm();
       loadProducts();
@@ -303,8 +290,8 @@ export default function ProductManager() {
       <div className="flex flex-col gap-3">
         <span className="font-bold text-sm">Ürün kalıcı olarak silinecek, onaylıyor musunuz?</span>
         <div className="flex gap-2">
-          <button onClick={async () => { 
-            toast.dismiss(t.id); 
+          <button onClick={async () => {
+            toast.dismiss(t.id);
             await deleteDoc(doc(db, "products", id));
             toast.success("Ürün silindi.");
             loadProducts();
@@ -318,13 +305,12 @@ export default function ProductManager() {
   const handleEdit = (p: Product) => {
     setEditId(p.id);
     setPName(p.name);
-    const bName = brands.find(b => b.id === p.brandId)?.name || p.brandId;
-    setPBrandName(bName);
+    setPBrandName(brands.find(b => b.id === p.brandId)?.name || p.brandId);
     setPModel(p.model || "");
     setPImages(p.images || []);
     setPDesc(p.description || "");
     setPStock(p.stock || 0);
-    setPIsFeatured(p.isFeatured || false);
+    setPShowcase(p.showcase || (p.isFeatured ? "vitrin" : ""));
     setPStatus(p.status || 'published');
     setPType(p.type || '' as any);
     setPSeoTitle((p as any).seoTitle || "");
@@ -335,22 +321,38 @@ export default function ProductManager() {
   const handleCopy = (p: Product) => {
     resetForm();
     setPName(p.name + " (Kopya)");
-    const bName = brands.find(b => b.id === p.brandId)?.name || p.brandId;
-    setPBrandName(bName);
+    setPBrandName(brands.find(b => b.id === p.brandId)?.name || p.brandId);
     setPModel(p.model || "");
     setPImages(p.images || []);
     setPDesc(p.description || "");
     setPStock(0);
-    setPIsFeatured(false);
+    setPShowcase("");
     setPStatus('draft');
     setPType(p.type || '' as any);
     toast.success("Ürün bilgileri kopyalandı.", { id: 'copy-toast' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleChangeShowcase = async (id: string, showcase: string) => {
+    const toastId = toast.loading("Güncelleniyor...");
+    try {
+      await updateDoc(doc(db, "products", id), {
+        showcase,
+        isFeatured: showcase === "vitrin",
+      });
+      setProducts(prev => prev.map(p =>
+        p.id === id ? { ...p, showcase, isFeatured: showcase === "vitrin" } : p
+      ));
+      const label = SHOWCASE_OPTIONS.find(o => o.value === showcase)?.label;
+      toast.success(showcase ? `Bölüm: ${label}` : "Bölümden çıkarıldı", { id: toastId });
+    } catch (e: any) {
+      toast.error(`Güncelleme hatası: ${e?.message || JSON.stringify(e)}`, { id: toastId });
+    }
+  };
+
   const handleSell = async (p: Product) => {
     const now = Date.now();
-    if (now - lastActionTime.current < 500) return; // debounce
+    if (now - lastActionTime.current < 500) return;
     lastActionTime.current = now;
 
     if (p.stock <= 0) {
@@ -359,13 +361,11 @@ export default function ProductManager() {
     }
 
     const newStock = p.stock - 1;
-    
-    // Optimistic update
     setProducts(products.map(prod => prod.id === p.id ? { ...prod, stock: newStock } : prod));
-    
+
     try {
       await updateDoc(doc(db, "products", p.id), { stock: newStock });
-      
+
       const salesRef = await addDoc(collection(db, "sales"), {
         productId: p.id,
         productName: p.name,
@@ -377,10 +377,9 @@ export default function ProductManager() {
         (t) => (
           <div className="flex items-center gap-4">
             <span>Stok -1 düşüldü.</span>
-            <button 
+            <button
               onClick={async () => {
                 toast.remove(t.id);
-                // Undo
                 await updateDoc(doc(db, "products", p.id), { stock: p.stock });
                 try { await deleteDoc(salesRef); } catch (_) {}
                 setProducts(prev => prev.map(prod => prod.id === p.id ? { ...prod, stock: p.stock } : prod));
@@ -391,13 +390,12 @@ export default function ProductManager() {
               Geri Al
             </button>
           </div>
-        ), 
+        ),
         { id: `sell-${p.id}`, duration: 5000 }
       );
-      
     } catch (e: any) {
       toast.error(`Stok hatası: ${e?.message || JSON.stringify(e)}`, { id: `err-${p.id}` });
-      loadProducts(); // revert
+      loadProducts();
     }
   };
 
@@ -426,24 +424,11 @@ export default function ProductManager() {
     ), { duration: Infinity, id: `add-stock-${p.id}` });
   };
 
-  const handleToggleFeatured = async (p: Product) => {
-    const newFeatured = !p.isFeatured;
-    const toastId = toast.loading("Güncelleniyor...");
-    try {
-      await updateDoc(doc(db, "products", p.id), { isFeatured: newFeatured });
-      setProducts(products.map(prod => prod.id === p.id ? { ...prod, isFeatured: newFeatured } : prod));
-      toast.success(newFeatured ? "Vitrine Eklendi" : "Vitrinden Çıkarıldı", { id: toastId });
-    } catch (e: any) {
-      toast.error(`Güncelleme hatası: ${e?.message || JSON.stringify(e)}`, { id: toastId });
-    }
-  };
-
   const filteredProducts = filter === "all" ? products : products.filter(p => p.brandId === filter);
 
-  // Dashboard stats
   const totalProducts = products.length;
   const totalStock = products.reduce((acc, p) => acc + (p.stock || 0), 0);
-  const featuredCount = products.filter(p => p.isFeatured).length;
+  const showcaseCount = products.filter(p => p.showcase || p.isFeatured).length;
   const outOfStockCount = products.filter(p => p.stock <= 0).length;
 
   return (
@@ -475,6 +460,7 @@ export default function ProductManager() {
         <h2 className="text-xl md:text-3xl font-bold">Ürün Vitrini</h2>
       </div>
 
+      {/* Dashboard Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         <div className="glass p-5 rounded-2xl border border-white/5 flex flex-col">
           <span className="text-[10px] text-white/40 uppercase tracking-widest font-bold mb-1">Toplam Ürün</span>
@@ -485,8 +471,8 @@ export default function ProductManager() {
           <span className="text-2xl md:text-3xl font-light text-white">{totalStock}</span>
         </div>
         <div className="glass p-5 rounded-2xl border border-[var(--accent-gold)]/20 flex flex-col bg-[var(--accent-gold)]/5">
-          <span className="text-[10px] text-[var(--accent-gold)]/80 uppercase tracking-widest font-bold mb-1">Vitrindeki Ürün</span>
-          <span className="text-2xl md:text-3xl font-light text-[var(--accent-gold)]">{featuredCount}</span>
+          <span className="text-[10px] text-[var(--accent-gold)]/80 uppercase tracking-widest font-bold mb-1">Bölümdeki Ürün</span>
+          <span className="text-2xl md:text-3xl font-light text-[var(--accent-gold)]">{showcaseCount}</span>
         </div>
         <div className="glass p-5 rounded-2xl border border-red-500/20 flex flex-col bg-red-500/5">
           <span className="text-[10px] text-red-400 uppercase tracking-widest font-bold mb-1">Tükenen Ürün</span>
@@ -495,22 +481,22 @@ export default function ProductManager() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-        
+
         {/* FORM */}
         <div className="xl:col-span-1">
           <div className="glass p-5 sm:p-6 md:p-8 rounded-3xl lg:sticky lg:top-6">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-xl font-bold text-[var(--accent-gold)] flex items-center gap-2">
-                {editId ? <Pencil className="w-5 h-5"/> : <Plus className="w-5 h-5"/>}
+                {editId ? <Pencil className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
                 {editId ? "Ürünü Düzenle" : "Yeni Ürün Ekle"}
               </h3>
               {editId && (
-                 <button onClick={resetForm} className="text-xs px-3 py-1 bg-white/10 hover:bg-white/20 rounded-lg transition-colors">İptal</button>
+                <button onClick={resetForm} className="text-xs px-3 py-1 bg-white/10 hover:bg-white/20 rounded-lg transition-colors">İptal</button>
               )}
             </div>
-            
+
             <div className="space-y-5">
-              
+
               {/* Görseller */}
               <div>
                 <div className="flex items-center justify-between mb-2">
@@ -520,7 +506,6 @@ export default function ProductManager() {
                   </span>
                 </div>
 
-                {/* Dropzone — sadece < 5 görselde göster */}
                 {pImages.length < MAX_IMAGES && (
                   <div
                     onClick={() => !isUploading && fileInputRef.current?.click()}
@@ -549,7 +534,6 @@ export default function ProductManager() {
                   ref={fileInputRef}
                 />
 
-                {/* Thumbnails */}
                 {pImages.length > 0 && (
                   <div className="flex gap-3 flex-wrap mt-4">
                     {pImages.map((img, i) => (
@@ -567,29 +551,21 @@ export default function ProductManager() {
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={img} alt="preview" className="w-full h-full object-cover" />
-
-                        {/* Sürükle ikonu */}
                         <div className="absolute top-1 left-1 pointer-events-none z-10">
                           <GripVertical className="w-4 h-4 text-white/40 drop-shadow" />
                         </div>
-
-                        {/* Sil butonu — her zaman üstte */}
                         <button
                           onClick={(e) => { e.stopPropagation(); removeImage(i); }}
                           className="absolute top-1 right-1 bg-red-500/90 hover:bg-red-500 active:bg-red-600 text-white rounded-full p-1.5 shadow z-30"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
-
-                        {/* Tam görüntü butonu — sadece merkez alan, köşelere dokunmaz */}
                         <button
                           onClick={(e) => { e.stopPropagation(); setPreviewImg(img); }}
                           className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 active:opacity-100 bg-black/50 transition-opacity z-10"
                         >
                           <ZoomIn className="w-7 h-7 text-white drop-shadow" />
                         </button>
-
-                        {/* Alt bant: Kapak etiketi veya Kapak Yap butonu */}
                         {i === 0 ? (
                           <div className="absolute bottom-0 left-0 w-full bg-[var(--accent-gold)] text-black text-[9px] font-bold text-center py-0.5 uppercase tracking-widest z-20">
                             Kapak
@@ -616,7 +592,7 @@ export default function ProductManager() {
 
                 <div className="sm:col-span-2">
                   <label className="block text-xs text-white/50 uppercase tracking-widest mb-1">Marka</label>
-                  <input 
+                  <input
                     list="brands-list"
                     value={pBrandName}
                     onChange={e => setPBrandName(e.target.value)}
@@ -624,9 +600,7 @@ export default function ProductManager() {
                     className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors"
                   />
                   <datalist id="brands-list">
-                    {brands.map(b => (
-                      <option key={b.id} value={b.name} />
-                    ))}
+                    {brands.map(b => <option key={b.id} value={b.name} />)}
                   </datalist>
                 </div>
 
@@ -634,7 +608,7 @@ export default function ProductManager() {
                   <label className="block text-xs text-white/50 uppercase tracking-widest mb-1">Model Kodu</label>
                   <input type="text" value={pModel} onChange={e => setPModel(e.target.value)} className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors" placeholder="RB3025" />
                 </div>
-                
+
                 <div>
                   <label className="block text-xs text-white/50 uppercase tracking-widest mb-1">Tür</label>
                   <select value={pType || ''} onChange={e => setPType(e.target.value as any)} className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors">
@@ -650,9 +624,9 @@ export default function ProductManager() {
 
                 <div>
                   <label className="block text-xs text-white/50 uppercase tracking-widest mb-1">Stok Adedi</label>
-                  <input type="number" value={pStock} onChange={e => setPStock(parseInt(e.target.value)||0)} className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors" />
+                  <input type="number" value={pStock} onChange={e => setPStock(parseInt(e.target.value) || 0)} className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors" />
                 </div>
-                
+
                 <div>
                   <label className="block text-xs text-white/50 uppercase tracking-widest mb-1">Durum</label>
                   <select value={pStatus} onChange={e => setPStatus(e.target.value as any)} className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors">
@@ -664,25 +638,32 @@ export default function ProductManager() {
 
               <div>
                 <label className="block text-xs text-white/50 uppercase tracking-widest mb-1">Detaylı Açıklama</label>
-                <textarea 
-                  value={pDesc} 
-                  onChange={e => setPDesc(e.target.value)} 
-                  className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors h-24 resize-none" 
+                <textarea
+                  value={pDesc}
+                  onChange={e => setPDesc(e.target.value)}
+                  className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors h-24 resize-none"
                   placeholder="Ürün özellikleri..."
                 />
               </div>
 
+              {/* Ana Sayfa Bölümü */}
               <div>
-                <label className="flex items-center gap-4 bg-black/40 border border-white/10 rounded-xl p-4 cursor-pointer select-none hover:border-white/20 transition-colors">
-                  <input type="checkbox" checked={pIsFeatured} onChange={e => setPIsFeatured(e.target.checked)} className="w-6 h-6 accent-[var(--accent-gold)] rounded bg-black/50 border-white/20" />
-                  <div>
-                    <div className="text-base font-bold text-white mb-0.5">Öne Çıkar</div>
-                    <div className="text-xs text-white/50">Ana sayfada vitrinde gösterilsin mi?</div>
-                  </div>
-                </label>
+                <label className="block text-xs text-white/50 uppercase tracking-widest mb-1">Ana Sayfa Bölümü</label>
+                <select
+                  value={pShowcase}
+                  onChange={e => setPShowcase(e.target.value)}
+                  className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors"
+                >
+                  {SHOWCASE_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-white/30 mt-1.5 leading-relaxed">
+                  Estetik bir görünüm için her bölümde 20&apos;den fazla ürün bulundurmamanızı öneririz.
+                </p>
               </div>
 
-              {/* SEO Bölümü (katlanabilir) */}
+              {/* SEO Bölümü */}
               <div className="border border-white/10 rounded-2xl overflow-hidden">
                 <button
                   type="button"
@@ -706,7 +687,7 @@ export default function ProductManager() {
                         placeholder={`${pBrandName || "Marka"} ${pModel || "Model"} — ${pName || "Ürün Adı"} | Trend Optik Mersin`}
                         className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors"
                       />
-                      <p className="text-[10px] text-white/25 mt-0.5">Google'da gösterilecek başlık. 50–60 karakter idealdir.</p>
+                      <p className="text-[10px] text-white/25 mt-0.5">Google&apos;da gösterilecek başlık. 50–60 karakter idealdir.</p>
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5 mb-1">
@@ -741,17 +722,12 @@ export default function ProductManager() {
           <div className="glass rounded-3xl p-6 min-h-[500px]">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
               <h3 className="text-xl font-bold flex items-center gap-2">
-                <ListFilter className="w-5 h-5 text-[var(--accent-gold)]"/> Mevcut Ürünler
+                <ListFilter className="w-5 h-5 text-[var(--accent-gold)]" /> Mevcut Ürünler
               </h3>
-              
-              <div className="flex gap-2 w-full sm:w-auto">
-                <select value={filter} onChange={e => setFilter(e.target.value)} className="bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-[var(--accent-gold)]/50 w-full sm:w-auto">
-                  <option value="all">Tüm Markalar</option>
-                  {brands.map(b => (
-                    <option key={b.id} value={b.id}>{b.name}</option>
-                  ))}
-                </select>
-              </div>
+              <select value={filter} onChange={e => setFilter(e.target.value)} className="bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-[var(--accent-gold)]/50 w-full sm:w-auto">
+                <option value="all">Tüm Markalar</option>
+                {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
             </div>
 
             <div className="overflow-x-auto">
@@ -762,17 +738,18 @@ export default function ProductManager() {
                   <thead>
                     <tr className="border-b border-white/10 text-white/30 text-[10px] uppercase tracking-[0.2em]">
                       <th className="p-4 font-bold">Ürün Bilgisi</th>
-                      <th className="p-4 font-bold">Vitrin / Durum</th>
+                      <th className="p-4 font-bold">Bölüm / Durum</th>
                       <th className="p-4 font-bold">Stok Yönetimi</th>
                       <th className="p-4 font-bold text-right">Düzenle</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredProducts.length === 0 ? (
-                      <tr><td colSpan={5} className="text-center p-8 text-white/30">Ürün bulunamadı.</td></tr>
+                      <tr><td colSpan={4} className="text-center p-8 text-white/30">Ürün bulunamadı.</td></tr>
                     ) : (
                       filteredProducts.map((p) => {
                         const bName = brands.find(b => b.id === p.brandId)?.name || p.brandId;
+                        const currentShowcase = p.showcase || (p.isFeatured ? "vitrin" : "");
                         return (
                           <tr key={p.id} className={`border-b border-white/5 hover:bg-white/5 transition-colors ${p.stock <= 2 ? 'bg-red-500/5' : ''}`}>
                             <td className="p-4">
@@ -793,10 +770,15 @@ export default function ProductManager() {
                                 <span className={`px-2.5 py-1 rounded-md text-[10px] uppercase tracking-widest font-bold ${p.status === 'published' ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-white/5 text-white/50 border border-white/10'}`}>
                                   {p.status === 'published' ? 'YAYINDA' : 'TASLAK'}
                                 </span>
-                                <button onClick={() => handleToggleFeatured(p)} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] uppercase tracking-widest font-bold transition-all border ${p.isFeatured ? 'bg-amber-500/10 text-amber-400 border-amber-500/20 shadow-[0_0_10px_rgba(245,158,11,0.2)]' : 'bg-white/5 text-white/40 border-white/10 hover:bg-white/10'}`} title="Vitrin Durumunu Değiştir">
-                                  <Star className="w-3 h-3" fill={p.isFeatured ? "currentColor" : "none"} />
-                                  {p.isFeatured ? 'VİTRİNDE' : 'VİTRİNE AL'}
-                                </button>
+                                <select
+                                  value={currentShowcase}
+                                  onChange={e => handleChangeShowcase(p.id, e.target.value)}
+                                  className="text-[10px] font-bold bg-black/50 border border-white/10 rounded-lg px-2 py-1 text-white/70 focus:outline-none focus:border-[var(--accent-gold)]/30 cursor-pointer max-w-[130px]"
+                                >
+                                  {SHOWCASE_OPTIONS.map(opt => (
+                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                  ))}
+                                </select>
                               </div>
                             </td>
                             <td className="p-4 align-middle">
