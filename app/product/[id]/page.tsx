@@ -1,6 +1,6 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getProductServer, getRelatedProductsServer, getAllProductsServer, getAllBrandsServer } from "@/lib/firestore-server";
+import { getProductServer, getRelatedProductsServer, getAllProductsServer, getAllBrandsServer, resolveCategory } from "@/lib/firestore-server";
 import ProductClientUI from "@/components/product/ProductClientUI";
 
 // ISR: Cache refresh every minute (stock changes must reflect quickly)
@@ -72,7 +72,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   const brands = await getAllBrandsServer();
   const brandName = brands.find(b => b.id === product.brandId || b.slug === product.brandId || b.name === product.brandId)?.name || product.brandId;
 
-  const related = await getRelatedProductsServer(product.brandId, product.id);
+  const related = await getRelatedProductsServer(product.brandId, product.id, 4, resolveCategory(product));
 
   const productSchema = {
     "@context": "https://schema.org",

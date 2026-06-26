@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import MetaPixel from "@/components/MetaPixel";
 import CookieConsent from "@/components/CookieConsent";
+import { getAvailableCategoriesServer } from "@/lib/firestore-server";
 import "./globals.css";
 
 const inter = Inter({
@@ -57,11 +58,13 @@ export const metadata: Metadata = {
   verification: { google: "Apib7-x98H0j5cPqHWwSMm6dNU4GmODRoqxLiDzdx9I" },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const availableCategories = await getAvailableCategoriesServer();
+
   const opticianSchema = {
     "@context": "https://schema.org",
     "@type": "Optician",
@@ -146,9 +149,9 @@ export default function RootLayout({
         />
         
         <ThemeProvider>
-          <Navbar />
+          <Navbar categories={availableCategories} />
           <main className="flex-1">{children}</main>
-          <Footer />
+          <Footer categories={availableCategories} />
         </ThemeProvider>
 
         <GoogleAnalytics gaId="G-PVZTDX1VJR" />

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { MapPin, Phone, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { useTheme } from "@/components/providers/ThemeProvider";
+import { PRODUCT_CATEGORIES, ProductCategory } from "@/lib/constants";
 
 // Instagram icon — Lucide React'te trademark nedeniyle yok, inline SVG
 function InstagramIcon({ size = 16, className = "" }: { size?: number; className?: string }) {
@@ -21,11 +22,16 @@ const socialLinks = [
   { icon: MessageCircle, href: "https://wa.me/905312075818", label: "WhatsApp" },
 ];
 
-export default function Footer() {
+export default function Footer({ categories = [] }: { categories?: ProductCategory[] }) {
   const pathname = usePathname();
   const { logoUrl } = useTheme();
 
   if (pathname?.startsWith("/panel")) return null;
+
+  const categoryLinks = PRODUCT_CATEGORIES.filter((c) => categories.includes(c.value)).map((c) => ({
+    label: c.label,
+    href: c.href,
+  }));
   return (
     <footer className="relative bg-[var(--background)] border-t border-white/[0.04]">
       {/* Gold Divider */}
@@ -84,6 +90,7 @@ export default function Footer() {
                 {[
                   { label: "Ana Sayfa", href: "/" },
                   { label: "Tüm Katalog", href: "/katalog" },
+                  ...categoryLinks,
                   { label: "Hakkımızda", href: "/hakkimizda" },
                   { label: "Sipariş Takibi", href: "/#takip" },
                   { label: "İletişim", href: "/#iletisim" },

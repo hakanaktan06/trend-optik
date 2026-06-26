@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, Phone, MapPin, MessageCircle, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/providers/ThemeProvider";
+import { PRODUCT_CATEGORIES, ProductCategory } from "@/lib/constants";
 
 const staticLinks = [
   { label: "Ana Sayfa", href: "/" },
@@ -19,8 +20,17 @@ const staticLinks = [
 const beforeBrands = staticLinks.slice(0, 3);
 const afterBrands = staticLinks.slice(3);
 
-export default function Navbar() {
+export default function Navbar({ categories = [] }: { categories?: ProductCategory[] }) {
   const pathname = usePathname();
+
+  // Ürünü olan kategoriler için menü linkleri (Güneş / Optik / Lens)
+  const categoryLinks = PRODUCT_CATEGORIES.filter((c) => categories.includes(c.value)).map((c) => ({
+    label: c.short,
+    href: c.href,
+  }));
+
+  // Desktop menü: Ana Sayfa · Katalog · [kategoriler] · Hakkımızda · ...
+  const desktopLinks = [staticLinks[0], staticLinks[1], ...categoryLinks, ...staticLinks.slice(2)];
   const { logoUrl } = useTheme();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -108,7 +118,7 @@ export default function Navbar() {
 
           {/* Desktop Navigation */}
           <div className="hidden lg:flex items-center gap-1">
-            {staticLinks.map((link) => (
+            {desktopLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -197,6 +207,29 @@ export default function Navbar() {
                     </Link>
                   </motion.div>
                 ))}
+
+                {/* Kategoriler — Güneş / Optik / Lens (yalnızca ürünü olanlar) */}
+                {categoryLinks.length > 0 && (
+                  <motion.div
+                    key="category-chips"
+                    initial={{ opacity: 0, x: -30 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -20 }}
+                    transition={{ delay: 0.25, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-wrap gap-2 pt-1"
+                  >
+                    {categoryLinks.map((link) => (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        onClick={() => setIsMobileOpen(false)}
+                        className="px-4 py-2 rounded-full text-sm font-bold text-white/70 bg-white/5 border border-white/10 hover:bg-[var(--accent-color)] hover:text-black transition-colors"
+                      >
+                        {link.label}
+                      </Link>
+                    ))}
+                  </motion.div>
+                )}
 
                 {/* 04: Markalarımız accordion */}
                 <motion.div

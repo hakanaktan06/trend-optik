@@ -5,6 +5,8 @@
 // Firestore verilerini çekmek için kullanılmalıdır. 
 // Veriler REST API üzerinden public olarak okunur. Admin SDK veya auth gerektirmez.
 
+import { ProductCategory, CATEGORY_VALUES, isProductCategory } from "./constants";
+
 export interface Brand {
   id: string;
   name: string;
@@ -28,6 +30,9 @@ export interface Product {
   showcase?: string;
   status: 'published' | 'draft';
   source: 'manual';
+  // Ana kategori: Güneş / Optik / Lens (ürün ayrımının birincil boyutu)
+  category?: ProductCategory | null;
+  // Cinsiyet/hedef kitle etiketi (isteğe bağlı). Güneş/Optik artık `category` alanında.
   type?: 'kadin' | 'erkek' | 'cocuk' | 'gunes' | 'optik' | 'unisex' | null;
   createdAt?: any;
   updatedAt?: any;
@@ -35,7 +40,6 @@ export interface Product {
   seoDesc?: string;
   // Legacy fields for migration
   img?: string;
-  category?: string;
   brand?: string;
 }
 
@@ -74,11 +78,10 @@ export async function getProductServer(id: string): Promise<Product | null> {
       showcase: fields.showcase?.stringValue || "",
       status: fields.status?.stringValue === 'draft' ? 'draft' : 'published',
       source: 'manual',
+      category: isProductCategory(fields.category?.stringValue) ? (fields.category.stringValue as ProductCategory) : null,
       type: fields.type?.stringValue || null,
       seoTitle: fields.seoTitle?.stringValue || "",
       seoDesc: fields.seoDesc?.stringValue || "",
-      // legacy
-      category: fields.category?.stringValue || "",
     };
   } catch (error) {
     console.error("Server-side product fetch error:", error);
@@ -120,10 +123,10 @@ export async function getAllProductsServer(): Promise<Product[]> {
         showcase: fields.showcase?.stringValue || "",
         status: fields.status?.stringValue === 'draft' ? 'draft' : 'published',
         source: 'manual',
+        category: isProductCategory(fields.category?.stringValue) ? (fields.category.stringValue as ProductCategory) : null,
         type: fields.type?.stringValue || null,
         seoTitle: fields.seoTitle?.stringValue || "",
         seoDesc: fields.seoDesc?.stringValue || "",
-        category: fields.category?.stringValue || "",
       };
     });
   } catch (error) {
@@ -163,23 +166,50 @@ export async function getAllBrandsServer(): Promise<Brand[]> {
   }
 }
 
+// Bir ürünün ETKİN kategorisini çözer.
+// Önce yeni `category` alanı; yoksa eski `type` alanındaki gunes/optik değerinden türetir.
+// Hiçbiri yoksa null = kategorisiz (yalnızca "Tümü" listelerinde görünür).
+export function resolveCategory(p: Pick<Product, 'category' | 'type'>): ProductCategory | null {
+  if (isProductCategory(p.category)) return p.category;
+  if (p.type === 'gunes') return 'gunes';
+  if (p.type === 'optik') return 'optik';
+  return null;
+}
+
+// Sitede yayında ürünü bulunan kategorileri (sıralı) döndürür.
+// Lens/Optik/Güneş linkleri yalnızca ürünü varsa görünsün diye kullanılır.
+export async function getAvailableCategoriesServer(): Promise<ProductCategory[]> {
+  const products = await getAllProductsServer();
+  const present = new Set<ProductCategory>();
+  for (const p of products) {
+    if (p.status !== 'published') continue;
+    const c = resolveCategory(p);
+    if (c) present.add(c);
+  }
+  return CATEGORY_VALUES.filter((c) => present.has(c));
+}
+
 export async function getProductsByBrandServer(brandSlug: string): Promise<Product[]> {
   const brands = await getAllBrandsServer();
   const brand = brands.find(b => b.slug === brandSlug);
-  
+
   const allProducts = await getAllProductsServer();
-  
-  if (!brand) {
-    // Fallback: if no brand doc matches, maybe they are using legacy category field with the slug
-    return allProducts.filter(p => p.status === 'published' && p.category === brandSlug);
-  }
+
+  if (!brand) return [];
 
   return allProducts.filter(p => p.status === 'published' && (p.brandId === brand.id || p.brandId === brand.slug || p.brandId === brand.name));
 }
 
-export async function getRelatedProductsServer(brandId: string, excludeId: string, limit: number = 4): Promise<Product[]> {
+export async function getRelatedProductsServer(brandId: string, excludeId: string, limit: number = 4, category?: ProductCategory | null): Promise<Product[]> {
   const allProducts = await getAllProductsServer();
-  return allProducts
-    .filter((p) => p.status === 'published' && p.brandId === brandId && p.id !== excludeId)
-    .slice(0, limit);
+  const sameBrand = allProducts.filter((p) => p.status === 'published' && p.brandId === brandId && p.id !== excludeId);
+
+  if (category) {
+    // Aynı kategoriyi öncele, sonra markanın diğer ürünleriyle tamamla
+    const sameCat = sameBrand.filter((p) => resolveCategory(p) === category);
+    const rest = sameBrand.filter((p) => resolveCategory(p) !== category);
+    return [...sameCat, ...rest].slice(0, limit);
+  }
+
+  return sameBrand.slice(0, limit);
 }

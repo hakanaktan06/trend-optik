@@ -5,6 +5,7 @@ import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp
 import { db } from "@/lib/firebase";
 import { Plus, ListFilter, Trash2, Pencil, Loader2, Glasses, Minus, Copy, GripVertical, Image as ImageIcon, X, ZoomIn } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { PRODUCT_CATEGORIES, categoryMeta, isProductCategory, ProductCategory } from "@/lib/constants";
 
 interface Brand {
   id: string;
@@ -23,8 +24,17 @@ interface Product {
   showcase: string;
   status: 'published' | 'draft';
   source: 'manual';
+  category?: ProductCategory | null;
   type?: 'kadin' | 'erkek' | 'cocuk' | 'gunes' | 'optik' | 'unisex' | null;
 }
+
+// Eski ürünlerde kategori, eski `type` (gunes/optik) alanından türetilir.
+const resolveCategory = (p: Pick<Product, 'category' | 'type'>): ProductCategory | null => {
+  if (isProductCategory(p.category)) return p.category;
+  if (p.type === 'gunes') return 'gunes';
+  if (p.type === 'optik') return 'optik';
+  return null;
+};
 
 const SHOWCASE_OPTIONS = [
   { value: "",                  label: "— Bölüm Yok" },
@@ -34,6 +44,7 @@ const SHOWCASE_OPTIONS = [
   { value: "editor",            label: "Editör Seçkisi" },
   { value: "sinirli-stok",      label: "Sınırlı Stok" },
   { value: "gunes-koleksiyonu", label: "Güneş Koleksiyonu" },
+  { value: "optik-koleksiyonu", label: "Optik Koleksiyonu" },
 ] as const;
 
 export default function ProductManager() {
@@ -41,6 +52,7 @@ export default function ProductManager() {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
+  const [catFilter, setCatFilter] = useState<ProductCategory | 'all' | 'none'>("all");
 
   // Form State
   const [editId, setEditId] = useState<string | null>(null);
@@ -52,6 +64,7 @@ export default function ProductManager() {
   const [pStock, setPStock] = useState<number>(0);
   const [pShowcase, setPShowcase] = useState("");
   const [pStatus, setPStatus] = useState<'published' | 'draft'>('published');
+  const [pCategory, setPCategory] = useState<ProductCategory | ''>('');
   const [pType, setPType] = useState<Product['type']>('' as any);
   const [pSeoTitle, setPSeoTitle] = useState("");
   const [pSeoDesc, setPSeoDesc] = useState("");
@@ -219,12 +232,16 @@ export default function ProductManager() {
     setEditId(null);
     setPName(""); setPBrandName(""); setPModel(""); setPImages([]);
     setPDesc(""); setPStock(0); setPShowcase(""); setPStatus("published");
-    setPType('' as any); setPSeoTitle(""); setPSeoDesc(""); setSeoOpen(false);
+    setPCategory(''); setPType('' as any); setPSeoTitle(""); setPSeoDesc(""); setSeoOpen(false);
   };
 
   const handleSave = async () => {
     if (!pName || !pBrandName || pImages.length === 0) {
       toast.error("Ürün Adı, Marka ve en az 1 görsel zorunludur.", { id: 'validation-err' });
+      return;
+    }
+    if (!pCategory) {
+      toast.error("Lütfen ürün kategorisi seçin (Güneş / Optik / Lens).", { id: 'category-err' });
       return;
     }
     setIsSaving(true);
@@ -258,6 +275,7 @@ export default function ProductManager() {
         isFeatured: pShowcase === "vitrin",
         status: pStatus,
         source: 'manual',
+        category: pCategory,
         updatedAt: serverTimestamp()
       };
 
@@ -312,6 +330,7 @@ export default function ProductManager() {
     setPStock(p.stock || 0);
     setPShowcase(p.showcase || (p.isFeatured ? "vitrin" : ""));
     setPStatus(p.status || 'published');
+    setPCategory(resolveCategory(p) || '');
     setPType(p.type || '' as any);
     setPSeoTitle((p as any).seoTitle || "");
     setPSeoDesc((p as any).seoDesc || "");
@@ -328,6 +347,7 @@ export default function ProductManager() {
     setPStock(0);
     setPShowcase("");
     setPStatus('draft');
+    setPCategory(resolveCategory(p) || '');
     setPType(p.type || '' as any);
     toast.success("Ürün bilgileri kopyalandı.", { id: 'copy-toast' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -424,12 +444,18 @@ export default function ProductManager() {
     ), { duration: Infinity, id: `add-stock-${p.id}` });
   };
 
-  const filteredProducts = filter === "all" ? products : products.filter(p => p.brandId === filter);
+  const filteredProducts = products.filter(p => {
+    if (filter !== "all" && p.brandId !== filter) return false;
+    if (catFilter === "all") return true;
+    if (catFilter === "none") return resolveCategory(p) === null;
+    return resolveCategory(p) === catFilter;
+  });
 
   const totalProducts = products.length;
   const totalStock = products.reduce((acc, p) => acc + (p.stock || 0), 0);
   const showcaseCount = products.filter(p => p.showcase || p.isFeatured).length;
   const outOfStockCount = products.filter(p => p.stock <= 0).length;
+  const uncategorizedCount = products.filter(p => resolveCategory(p) === null).length;
 
   return (
     <div>
@@ -604,20 +630,40 @@ export default function ProductManager() {
                   </datalist>
                 </div>
 
+                {/* Ana Kategori — Güneş / Optik / Lens */}
+                <div className="sm:col-span-2">
+                  <label className="block text-xs text-[var(--accent-gold)]/80 uppercase tracking-widest mb-2 font-bold">Ürün Kategorisi *</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {PRODUCT_CATEGORIES.map(c => (
+                      <button
+                        key={c.value}
+                        type="button"
+                        onClick={() => setPCategory(c.value)}
+                        className={`py-3 rounded-xl text-sm font-bold uppercase tracking-wider transition-all border ${
+                          pCategory === c.value
+                            ? "bg-[var(--accent-gold)] text-black border-[var(--accent-gold)] shadow-[0_0_15px_rgba(201,169,110,0.3)]"
+                            : "bg-black/40 text-white/60 border-white/10 hover:border-[var(--accent-gold)]/40 hover:text-white"
+                        }`}
+                      >
+                        {c.short}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-white/30 mt-1.5">Güneş, Optik (numaralı) ve Lens ürünleri sitede ayrı listelenir.</p>
+                </div>
+
                 <div>
                   <label className="block text-xs text-white/50 uppercase tracking-widest mb-1">Model Kodu</label>
                   <input type="text" value={pModel} onChange={e => setPModel(e.target.value)} className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors" placeholder="RB3025" />
                 </div>
 
                 <div>
-                  <label className="block text-xs text-white/50 uppercase tracking-widest mb-1">Tür</label>
+                  <label className="block text-xs text-white/50 uppercase tracking-widest mb-1">Cinsiyet</label>
                   <select value={pType || ''} onChange={e => setPType(e.target.value as any)} className="w-full bg-black/40 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors">
-                    <option value="">Türsüz (İsteğe Bağlı)</option>
+                    <option value="">Belirtilmemiş (İsteğe Bağlı)</option>
                     <option value="kadin">Kadın</option>
                     <option value="erkek">Erkek</option>
                     <option value="cocuk">Çocuk</option>
-                    <option value="gunes">Güneş</option>
-                    <option value="optik">Optik</option>
                     <option value="unisex">Unisex</option>
                   </select>
                 </div>
@@ -724,10 +770,17 @@ export default function ProductManager() {
               <h3 className="text-xl font-bold flex items-center gap-2">
                 <ListFilter className="w-5 h-5 text-[var(--accent-gold)]" /> Mevcut Ürünler
               </h3>
-              <select value={filter} onChange={e => setFilter(e.target.value)} className="bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-[var(--accent-gold)]/50 w-full sm:w-auto">
-                <option value="all">Tüm Markalar</option>
-                {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
+              <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                <select value={catFilter} onChange={e => setCatFilter(e.target.value as any)} className="bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-[var(--accent-gold)]/50 w-full sm:w-auto">
+                  <option value="all">Tüm Kategoriler</option>
+                  {PRODUCT_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  {uncategorizedCount > 0 && <option value="none">Kategorisiz ({uncategorizedCount})</option>}
+                </select>
+                <select value={filter} onChange={e => setFilter(e.target.value)} className="bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-[var(--accent-gold)]/50 w-full sm:w-auto">
+                  <option value="all">Tüm Markalar</option>
+                  {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -761,7 +814,21 @@ export default function ProductManager() {
                                 <div className="flex flex-col">
                                   <span className="text-[10px] text-[var(--accent-gold)] uppercase tracking-[0.3em] font-extrabold mb-1.5">{bName}</span>
                                   <span className="text-base sm:text-lg font-bold text-white leading-tight mb-1">{p.name}</span>
-                                  <span className="text-xs text-white/40">{p.model} {p.type ? `• ${p.type.toUpperCase()}` : ''}</span>
+                                  <span className="flex items-center gap-2 flex-wrap">
+                                    {(() => {
+                                      const cat = resolveCategory(p);
+                                      return cat ? (
+                                        <span className="px-2 py-0.5 rounded-md text-[9px] uppercase tracking-widest font-bold bg-[var(--accent-gold)]/15 text-[var(--accent-gold)] border border-[var(--accent-gold)]/20">
+                                          {categoryMeta(cat)?.short}
+                                        </span>
+                                      ) : (
+                                        <span className="px-2 py-0.5 rounded-md text-[9px] uppercase tracking-widest font-bold bg-amber-500/15 text-amber-400 border border-amber-500/20">
+                                          Kategorisiz
+                                        </span>
+                                      );
+                                    })()}
+                                    <span className="text-xs text-white/40">{p.model} {p.type ? `• ${p.type.toUpperCase()}` : ''}</span>
+                                  </span>
                                 </div>
                               </div>
                             </td>

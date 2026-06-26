@@ -1,3 +1,32 @@
+// ============================================
+// ÜRÜN KATEGORİLERİ — tek kaynak (single source of truth)
+// Güneş / Optik / Lens ayrımı tüm site ve panelde buradan beslenir.
+// ============================================
+
+export type ProductCategory = "gunes" | "optik" | "lens";
+
+export interface CategoryMeta {
+  value: ProductCategory;
+  label: string; // Tam etiket (form, başlık)
+  short: string; // Kısa etiket (sekme/çip)
+  slug: string;  // URL segmenti
+  href: string;  // Tam yol
+}
+
+export const PRODUCT_CATEGORIES: CategoryMeta[] = [
+  { value: "gunes", label: "Güneş Gözlüğü",            short: "Güneş", slug: "gunes-gozlugu", href: "/gunes-gozlugu" },
+  { value: "optik", label: "Optik (Numaralı Gözlük)",  short: "Optik", slug: "optik",         href: "/optik" },
+  { value: "lens",  label: "Lens",                      short: "Lens",  slug: "kontakt-lens",  href: "/kontakt-lens" },
+];
+
+export const CATEGORY_VALUES: ProductCategory[] = PRODUCT_CATEGORIES.map((c) => c.value);
+
+export const categoryMeta = (value?: string | null): CategoryMeta | undefined =>
+  PRODUCT_CATEGORIES.find((c) => c.value === value);
+
+export const isProductCategory = (value?: string | null): value is ProductCategory =>
+  !!value && (CATEGORY_VALUES as string[]).includes(value);
+
 export const faqs = [
   {
     question: "Mersin'de göz muayenesi yapıyor musunuz?",

@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAllBrandsServer, getProductsByBrandServer } from "@/lib/firestore-server";
-import PremiumProductCard from "@/components/product/PremiumProductCard";
+import BrandCategoryGrid from "@/components/product/BrandCategoryGrid";
 
 export const revalidate = 60;
 
@@ -103,17 +103,9 @@ export default async function BrandPage({ params }: Props) {
           </div>
         </div>
 
-        {/* Products Grid */}
+        {/* Products Grid — marka içi kategori geçişli (Güneş / Optik / Lens) */}
         {products.length > 0 ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
-            {products.map(product => (
-              <PremiumProductCard
-                key={product.id}
-                product={product}
-                brandName={brand.name}
-              />
-            ))}
-          </div>
+          <BrandCategoryGrid products={products} brandName={brand.name} />
         ) : (
           <div className="text-center py-24 border border-dashed border-white/10 rounded-[2.5rem]">
             <p className="text-white/30 text-lg mb-2">Bu markaya ait henüz ürün eklenmemiş.</p>

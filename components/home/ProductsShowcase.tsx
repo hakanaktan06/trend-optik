@@ -5,7 +5,8 @@ import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import PremiumProductCard from "@/components/product/PremiumProductCard";
-import { Product, Brand } from "@/lib/firestore-server";
+import { Product, Brand, resolveCategory } from "@/lib/firestore-server";
+import { PRODUCT_CATEGORIES, ProductCategory } from "@/lib/constants";
 
 const SECTIONS = [
   { key: "vitrin",            label: "Vitrin Koleksiyonu" },
@@ -14,6 +15,7 @@ const SECTIONS = [
   { key: "editor",            label: "Editör Seçkisi" },
   { key: "sinirli-stok",      label: "Sınırlı Stok" },
   { key: "gunes-koleksiyonu", label: "Güneş Koleksiyonu" },
+  { key: "optik-koleksiyonu", label: "Optik Koleksiyonu" },
 ];
 
 // ────────────────────────────────────────────────────────────────────
@@ -219,15 +221,37 @@ export default function ProductsShowcase({
   initialProducts?: Product[];
   brands?: Brand[];
 }) {
+  const [activeCategory, setActiveCategory] = useState<ProductCategory | "all">("all");
   const [activeBrand, setActiveBrand] = useState<string>("all");
 
-  const brandsWithProducts = brands.filter(brand =>
-    initialProducts.some(p => p.brandId === brand.id || p.brandId === brand.slug || p.brandId === brand.name)
+  // Sitede yayında ürünü olan kategoriler (geçiş yalnızca bunlar için çıkar)
+  const availableCategories = PRODUCT_CATEGORIES.filter(c =>
+    initialProducts.some(p => resolveCategory(p) === c.value)
   );
 
-  const filtered = activeBrand === "all"
+  // Önce kategori süzgeci
+  const categoryFiltered = activeCategory === "all"
     ? initialProducts
-    : initialProducts.filter(p => p.brandId === activeBrand);
+    : initialProducts.filter(p => resolveCategory(p) === activeCategory);
+
+  // Marka çipleri: seçili kategoride ürünü olan markalar
+  const brandsWithProducts = brands.filter(brand =>
+    categoryFiltered.some(p => p.brandId === brand.id || p.brandId === brand.slug || p.brandId === brand.name)
+  );
+
+  // Kategori değiştir + marka filtresini sıfırla (effect'siz, kararlı)
+  const pickCategory = (c: ProductCategory | "all") => {
+    setActiveCategory(c);
+    setActiveBrand("all");
+  };
+
+  // Marka filtresi seçili kategoride geçerli değilse "Tümü" gibi davran
+  const effectiveBrand =
+    activeBrand !== "all" && brandsWithProducts.some(b => b.id === activeBrand) ? activeBrand : "all";
+
+  const filtered = effectiveBrand === "all"
+    ? categoryFiltered
+    : categoryFiltered.filter(p => p.brandId === effectiveBrand);
 
   const getBrandName = (brandId: string) => {
     const b = brands.find(br => br.id === brandId || br.slug === brandId || br.name === brandId);
@@ -274,6 +298,41 @@ export default function ProductsShowcase({
           </motion.div>
         </div>
 
+        {/* Category Toggle — Güneş / Optik / Lens (yalnızca ürünü olanlar) */}
+        {availableCategories.length > 1 && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8, delay: 0.1 }}
+            className="flex justify-center gap-2 mb-8 flex-wrap"
+          >
+            <button
+              onClick={() => pickCategory("all")}
+              className={`px-6 py-3 rounded-2xl text-[11px] font-bold tracking-[0.2em] uppercase transition-all ${
+                activeCategory === "all"
+                  ? "bg-white text-black shadow-[0_0_20px_rgba(255,255,255,0.25)]"
+                  : "bg-white/5 text-white/50 hover:text-white border border-white/10"
+              }`}
+            >
+              Tümü
+            </button>
+            {availableCategories.map(c => (
+              <button
+                key={c.value}
+                onClick={() => pickCategory(c.value)}
+                className={`px-6 py-3 rounded-2xl text-[11px] font-bold tracking-[0.2em] uppercase transition-all ${
+                  activeCategory === c.value
+                    ? "bg-[var(--accent-gold)] text-black shadow-[0_0_20px_rgba(201,169,110,0.35)]"
+                    : "bg-white/5 text-white/50 hover:text-white border border-white/10"
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </motion.div>
+        )}
+
         {/* Brand Filter Chips */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -285,7 +344,7 @@ export default function ProductsShowcase({
           <button
             onClick={() => setActiveBrand("all")}
             className={`snap-center flex-shrink-0 px-5 py-2.5 min-h-[44px] rounded-full text-[10px] font-bold tracking-[0.2em] uppercase whitespace-nowrap transition-all ${
-              activeBrand === "all"
+              effectiveBrand === "all"
                 ? "bg-white text-black shadow-[0_0_20px_rgba(255,255,255,0.3)]"
                 : "bg-white/5 text-white/50 hover:bg-white/10 hover:text-white border border-white/5"
             }`}
@@ -297,7 +356,7 @@ export default function ProductsShowcase({
               key={brand.id}
               onClick={() => setActiveBrand(brand.id)}
               className={`snap-center flex-shrink-0 px-5 py-2.5 min-h-[44px] rounded-full text-[10px] font-bold tracking-[0.2em] uppercase whitespace-nowrap transition-all ${
-                activeBrand === brand.id
+                effectiveBrand === brand.id
                   ? "bg-white text-black shadow-[0_0_20px_rgba(255,255,255,0.3)]"
                   : "bg-white/5 text-white/50 hover:bg-white/10 hover:text-white border border-white/5"
               }`}
