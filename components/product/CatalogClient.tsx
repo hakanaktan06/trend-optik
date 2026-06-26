@@ -43,20 +43,10 @@ export default function CatalogClient({
     return initialProducts.filter((p) => resolveCategory(p) === category);
   }, [initialProducts, category]);
 
-  // Marka şeridi: yalnızca seçili kategoride ürünü olan markalar
-  const visibleBrands = useMemo(
-    () =>
-      brands.filter((brand) =>
-        categoryProducts.some(
-          (p) => p.brandId === brand.id || p.brandId === brand.slug || p.brandId === brand.name
-        )
-      ),
-    [brands, categoryProducts]
-  );
+  // Marka şeridi: TÜM markalar görünür (ürünü olmasa da).
+  const visibleBrands = brands;
 
-  // Marka filtresi seçili kategoride geçerli değilse "Tümü" gibi davran
-  const effectiveFilter =
-    filter !== "all" && visibleBrands.some((b) => b.id === filter) ? filter : "all";
+  const effectiveFilter = filter;
 
   const filtered = useMemo(() => {
     let result = categoryProducts;

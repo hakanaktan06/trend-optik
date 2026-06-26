@@ -34,7 +34,7 @@ export default function Navbar({ categories = [] }: { categories?: ProductCatego
   const { logoUrl } = useTheme();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [isBrandsOpen, setIsBrandsOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<string | null>(null); // 'gunes' | 'optik' | 'lens' | 'brands'
   const [brands, setBrands] = useState<{ name: string; slug: string }[]>([]);
 
   useEffect(() => {
@@ -78,8 +78,25 @@ export default function Navbar({ categories = [] }: { categories?: ProductCatego
   }, [isMobileOpen]);
 
   useEffect(() => {
-    if (!isMobileOpen) setIsBrandsOpen(false);
+    if (!isMobileOpen) setOpenMenu(null);
   }, [isMobileOpen]);
+
+  // Mobil menü modeli: statik linkler + kategori akordeonları (Güneş/Optik/Lens) + Markalarımız
+  type MobileItem =
+    | { type: "link"; label: string; href: string }
+    | { type: "acc"; key: string; label: string; cat: ProductCategory | null };
+
+  const mobileMenu: MobileItem[] = [
+    ...beforeBrands.map((l) => ({ type: "link" as const, label: l.label, href: l.href })),
+    ...PRODUCT_CATEGORIES.filter((c) => categories.includes(c.value)).map((c) => ({
+      type: "acc" as const,
+      key: c.value,
+      label: c.short,
+      cat: c.value,
+    })),
+    { type: "acc", key: "brands", label: "Markalarımız", cat: null },
+    ...afterBrands.map((l) => ({ type: "link" as const, label: l.label, href: l.href })),
+  ];
 
   if (pathname?.startsWith("/panel")) return null;
 
@@ -186,126 +203,88 @@ export default function Navbar({ categories = [] }: { categories?: ProductCatego
             <div className="flex-1 flex flex-col items-center justify-center p-10">
               <div className="w-full max-w-xs space-y-6">
 
-                {/* 01–03 */}
-                {beforeBrands.map((link, i) => (
-                  <motion.div
-                    key={link.href}
-                    initial={{ opacity: 0, x: -30 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                    transition={{ delay: i * 0.1, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <Link
-                      href={link.href}
-                      onClick={() => setIsMobileOpen(false)}
-                      className="group flex items-end gap-4 py-2"
-                    >
-                      <span className="text-[var(--accent-color)] text-[10px] font-bold mb-2">0{i + 1}</span>
-                      <span className="text-4xl font-bold text-white tracking-tighter group-hover:text-[var(--accent-color)] transition-colors">
-                        {link.label}
-                      </span>
-                    </Link>
-                  </motion.div>
-                ))}
-
-                {/* Kategoriler — Güneş / Optik / Lens (yalnızca ürünü olanlar) */}
-                {categoryLinks.length > 0 && (
-                  <motion.div
-                    key="category-chips"
-                    initial={{ opacity: 0, x: -30 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                    transition={{ delay: 0.25, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex flex-wrap gap-2 pt-1"
-                  >
-                    {categoryLinks.map((link) => (
-                      <Link
-                        key={link.href}
-                        href={link.href}
-                        onClick={() => setIsMobileOpen(false)}
-                        className="px-4 py-2 rounded-full text-sm font-bold text-white/70 bg-white/5 border border-white/10 hover:bg-[var(--accent-color)] hover:text-black transition-colors"
-                      >
-                        {link.label}
-                      </Link>
-                    ))}
-                  </motion.div>
-                )}
-
-                {/* 04: Markalarımız accordion */}
-                <motion.div
-                  key="brands-accordion"
-                  initial={{ opacity: 0, x: -30 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  transition={{ delay: 0.3, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                >
-                  <button
-                    onClick={() => setIsBrandsOpen(prev => !prev)}
-                    className="group flex items-end gap-4 py-2 w-full text-left"
-                  >
-                    <span className="text-[var(--accent-color)] text-[10px] font-bold mb-2">04</span>
-                    <span className="text-4xl font-bold text-white tracking-tighter group-hover:text-[var(--accent-color)] transition-colors flex-1">
-                      Markalarımız
-                    </span>
-                    <ChevronDown
-                      className={cn(
-                        "w-5 h-5 text-white/40 mb-2 transition-transform duration-300",
-                        isBrandsOpen && "rotate-180 text-[var(--accent-color)]"
-                      )}
-                    />
-                  </button>
-
-                  <AnimatePresence>
-                    {isBrandsOpen && (
+                {mobileMenu.map((item, i) => {
+                  const num = `0${i + 1}`.slice(-2);
+                  if (item.type === "link") {
+                    return (
                       <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.3, ease: "easeInOut" }}
-                        className="overflow-hidden"
+                        key={item.href}
+                        initial={{ opacity: 0, x: -30 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -20 }}
+                        transition={{ delay: i * 0.08, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                       >
-                        <div className="pl-10 pt-2 pb-4 space-y-3 border-l border-[var(--accent-color)]/20 ml-3">
-                          {brands.length === 0 ? (
-                            <span className="text-sm text-white/30">Yükleniyor...</span>
-                          ) : (
-                            brands.map((b) => (
-                              <Link
-                                key={b.slug}
-                                href={`/marka/${b.slug}`}
-                                onClick={() => setIsMobileOpen(false)}
-                                className="block text-xl font-semibold text-white/60 hover:text-white transition-colors py-0.5"
-                              >
-                                {b.name}
-                              </Link>
-                            ))
-                          )}
-                        </div>
+                        <Link
+                          href={item.href}
+                          onClick={() => setIsMobileOpen(false)}
+                          className="group flex items-end gap-4 py-2"
+                        >
+                          <span className="text-[var(--accent-color)] text-[10px] font-bold mb-2">{num}</span>
+                          <span className="text-4xl font-bold text-white tracking-tighter group-hover:text-[var(--accent-color)] transition-colors">
+                            {item.label}
+                          </span>
+                        </Link>
                       </motion.div>
-                    )}
-                  </AnimatePresence>
-                </motion.div>
+                    );
+                  }
 
-                {/* 05–06 */}
-                {afterBrands.map((link, i) => (
-                  <motion.div
-                    key={link.href}
-                    initial={{ opacity: 0, x: -30 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                    transition={{ delay: (4 + i) * 0.1, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <Link
-                      href={link.href}
-                      onClick={() => setIsMobileOpen(false)}
-                      className="group flex items-end gap-4 py-2"
+                  // Akordeon: Güneş / Optik / Lens / Markalarımız
+                  const isOpen = openMenu === item.key;
+                  return (
+                    <motion.div
+                      key={item.key}
+                      initial={{ opacity: 0, x: -30 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -20 }}
+                      transition={{ delay: i * 0.08, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                     >
-                      <span className="text-[var(--accent-color)] text-[10px] font-bold mb-2">0{5 + i}</span>
-                      <span className="text-4xl font-bold text-white tracking-tighter group-hover:text-[var(--accent-color)] transition-colors">
-                        {link.label}
-                      </span>
-                    </Link>
-                  </motion.div>
-                ))}
+                      <button
+                        onClick={() => setOpenMenu((prev) => (prev === item.key ? null : item.key))}
+                        className="group flex items-end gap-4 py-2 w-full text-left"
+                      >
+                        <span className="text-[var(--accent-color)] text-[10px] font-bold mb-2">{num}</span>
+                        <span className="text-4xl font-bold text-white tracking-tighter group-hover:text-[var(--accent-color)] transition-colors flex-1">
+                          {item.label}
+                        </span>
+                        <ChevronDown
+                          className={cn(
+                            "w-5 h-5 text-white/40 mb-2 transition-transform duration-300",
+                            isOpen && "rotate-180 text-[var(--accent-color)]"
+                          )}
+                        />
+                      </button>
+
+                      <AnimatePresence>
+                        {isOpen && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.3, ease: "easeInOut" }}
+                            className="overflow-hidden"
+                          >
+                            <div className="pl-10 pt-2 pb-4 space-y-3 border-l border-[var(--accent-color)]/20 ml-3">
+                              {brands.length === 0 ? (
+                                <span className="text-sm text-white/30">Yükleniyor...</span>
+                              ) : (
+                                brands.map((b) => (
+                                  <Link
+                                    key={b.slug}
+                                    href={item.cat ? `/marka/${b.slug}?kategori=${item.cat}` : `/marka/${b.slug}`}
+                                    onClick={() => setIsMobileOpen(false)}
+                                    className="block text-xl font-semibold text-white/60 hover:text-white transition-colors py-0.5"
+                                  >
+                                    {b.name}
+                                  </Link>
+                                ))
+                              )}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </motion.div>
+                  );
+                })}
 
               </div>
 

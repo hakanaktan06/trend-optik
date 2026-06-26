@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Product, resolveCategory } from "@/lib/firestore-server";
-import { PRODUCT_CATEGORIES, ProductCategory } from "@/lib/constants";
+import { PRODUCT_CATEGORIES, ProductCategory, isProductCategory } from "@/lib/constants";
 import PremiumProductCard from "@/components/product/PremiumProductCard";
 
 export default function BrandCategoryGrid({
@@ -12,7 +13,11 @@ export default function BrandCategoryGrid({
   products: Product[];
   brandName: string;
 }) {
-  const [category, setCategory] = useState<ProductCategory | "all">("all");
+  // Menüden gelen ?kategori=gunes|optik|lens ile açılış kategorisi
+  const urlCat = useSearchParams().get("kategori");
+  const [category, setCategory] = useState<ProductCategory | "all">(
+    isProductCategory(urlCat) ? urlCat : "all"
+  );
 
   // Bu markada ürünü olan kategoriler (boş kategori sekmesi gösterilmez)
   const availableCategories = useMemo(() => {

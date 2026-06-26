@@ -3,9 +3,13 @@
 import { useState, useEffect, useRef } from "react";
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Plus, ListFilter, Trash2, Pencil, Loader2, Glasses, Minus, Copy, GripVertical, Image as ImageIcon, X, ZoomIn } from "lucide-react";
+import { Plus, ListFilter, Trash2, Pencil, Loader2, Glasses, Minus, Copy, GripVertical, Image as ImageIcon, X, ZoomIn, QrCode, Printer } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { QRCodeSVG } from "qrcode.react";
 import { PRODUCT_CATEGORIES, categoryMeta, isProductCategory, ProductCategory } from "@/lib/constants";
+
+const SITE_URL = "https://trendoptikmersin.com";
+const productUrl = (id: string) => `${SITE_URL}/product/${id}`;
 
 interface Brand {
   id: string;
@@ -73,6 +77,7 @@ export default function ProductManager() {
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [previewImg, setPreviewImg] = useState<string | null>(null);
+  const [qrProduct, setQrProduct] = useState<Product | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const MAX_IMAGES = 5;
@@ -235,7 +240,14 @@ export default function ProductManager() {
     setPCategory(''); setPType('' as any); setPSeoTitle(""); setPSeoDesc(""); setSeoOpen(false);
   };
 
-  const handleSave = async () => {
+  // Aynı model koduna sahip diğer ürünler (kendisi hariç)
+  const findModelDuplicates = () => {
+    const m = pModel.trim().toLowerCase();
+    if (!m) return [] as Product[];
+    return products.filter(p => p.id !== editId && (p.model || "").trim().toLowerCase() === m);
+  };
+
+  const handleSave = async (force = false) => {
     if (!pName || !pBrandName || pImages.length === 0) {
       toast.error("Ürün Adı, Marka ve en az 1 görsel zorunludur.", { id: 'validation-err' });
       return;
@@ -244,6 +256,47 @@ export default function ProductManager() {
       toast.error("Lütfen ürün kategorisi seçin (Güneş / Optik / Lens).", { id: 'category-err' });
       return;
     }
+
+    // Aynı model numarası uyarısı — mevcut ürünü göstererek onay iste
+    if (!force) {
+      const dupes = findModelDuplicates();
+      if (dupes.length > 0) {
+        toast((t) => (
+          <div className="flex flex-col gap-3 max-w-xs">
+            <span className="font-bold text-sm text-white">
+              &quot;{pModel}&quot; model numarası zaten kayıtlı. Yine de eklemek ister misiniz?
+            </span>
+            <div className="flex flex-col gap-2 max-h-48 overflow-y-auto">
+              {dupes.map(d => (
+                <div key={d.id} className="flex items-center gap-2 bg-white/5 rounded-lg p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={d.images?.[0] || "/placeholder.png"} alt={d.name} className="w-9 h-9 rounded object-cover bg-white shrink-0" />
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-xs font-bold text-white truncate">{d.name}</span>
+                    <span className="text-[10px] text-white/50 truncate">
+                      {brands.find(b => b.id === d.brandId)?.name || d.brandId} • {d.model}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => { toast.dismiss(t.id); handleSave(true); }}
+                className="px-3 py-1.5 bg-[var(--accent-gold)] text-black rounded font-bold text-xs"
+              >
+                Yine de Kaydet
+              </button>
+              <button onClick={() => toast.dismiss(t.id)} className="px-3 py-1.5 bg-white/10 text-white rounded text-xs">
+                İptal
+              </button>
+            </div>
+          </div>
+        ), { duration: Infinity, id: 'dup-model-confirm' });
+        return;
+      }
+    }
+
     setIsSaving(true);
     const saveToastId = toast.loading("Kaydediliyor...");
     try {
@@ -279,25 +332,40 @@ export default function ProductManager() {
         updatedAt: serverTimestamp()
       };
 
-      if (pType && pType !== ('' as any)) {
-        payload.type = pType;
-      } else {
-        payload.type = null;
-      }
-
+      payload.type = (pType && pType !== ('' as any)) ? pType : null;
       payload.seoTitle = pSeoTitle.trim();
       payload.seoDesc = pSeoDesc.trim();
 
+      // Yerel liste için ürün nesnesi (tam yeniden yükleme yapmadan anında güncelle)
+      const localProduct = (id: string): Product => ({
+        id,
+        name: pName,
+        brandId: finalBrandId,
+        model: pModel,
+        images: pImages,
+        description: pDesc,
+        stock: pStock,
+        isFeatured: pShowcase === "vitrin",
+        showcase: pShowcase,
+        status: pStatus,
+        source: 'manual',
+        category: pCategory || null,
+        type: payload.type,
+      });
+
       if (editId) {
         await updateDoc(doc(db, "products", editId), payload);
+        setProducts(prev => prev.map(p => p.id === editId ? { ...p, ...localProduct(editId) } : p));
       } else {
-        await addDoc(collection(db, "products"), { ...payload, createdAt: serverTimestamp() });
+        const ref = await addDoc(collection(db, "products"), { ...payload, createdAt: serverTimestamp() });
+        setProducts(prev => [localProduct(ref.id), ...prev]);
       }
       resetForm();
-      loadProducts();
       toast.success(editId ? "Ürün güncellendi." : "Yeni ürün eklendi.", { id: saveToastId });
     } catch (e: any) {
       toast.error(`Kayıt hatası: ${e?.message || JSON.stringify(e)}`, { id: saveToastId });
+      // Hata olursa kaynak gerçeğe dönmek için sessiz yeniden yükleme
+      loadProducts();
     } finally {
       setIsSaving(false);
     }
@@ -478,6 +546,41 @@ export default function ProductManager() {
             className="max-w-full max-h-[90vh] object-contain rounded-xl select-none"
             onClick={(e) => e.stopPropagation()}
           />
+        </div>
+      )}
+
+      {/* Karekod modalı — büyük QR + yazdır */}
+      {qrProduct && (
+        <div className="fixed inset-0 z-[9999] bg-black/95 flex items-center justify-center p-4" onClick={() => setQrProduct(null)}>
+          <div className="bg-white rounded-3xl p-8 max-w-sm w-full flex flex-col items-center gap-4" onClick={(e) => e.stopPropagation()}>
+            <div id="qr-print-area" className="flex flex-col items-center gap-3 p-2">
+              <QRCodeSVG value={productUrl(qrProduct.id)} size={240} level="M" includeMargin />
+              <div className="text-center">
+                <p className="text-black font-bold text-lg leading-tight">{qrProduct.name}</p>
+                <p className="text-black/60 text-sm">
+                  {brands.find(b => b.id === qrProduct.brandId)?.name || qrProduct.brandId} • {qrProduct.model}
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2 w-full">
+              <button
+                onClick={() => {
+                  const node = document.getElementById("qr-print-area");
+                  if (!node) return;
+                  const w = window.open("", "_blank", "width=420,height=560");
+                  if (!w) return;
+                  w.document.write(`<html><head><title>${qrProduct.name}</title></head><body style="display:flex;align-items:center;justify-content:center;height:100vh;margin:0;font-family:sans-serif">${node.innerHTML}</body></html>`);
+                  w.document.close();
+                  w.focus();
+                  w.print();
+                }}
+                className="flex-1 py-3 bg-[var(--accent-gold)] text-black rounded-xl font-bold flex items-center justify-center gap-2"
+              >
+                <Printer className="w-4 h-4" /> Yazdır
+              </button>
+              <button onClick={() => setQrProduct(null)} className="px-5 py-3 bg-black/10 text-black rounded-xl font-bold">Kapat</button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -754,7 +857,7 @@ export default function ProductManager() {
               </div>
 
               <div className="pt-2">
-                <button onClick={handleSave} disabled={isSaving || isUploading} className="w-full py-4 bg-gradient-to-r from-[var(--accent-gold-light)] to-[var(--accent-gold)] text-black font-bold rounded-xl hover:shadow-[0_0_20px_rgba(201,169,110,0.3)] transition-all flex justify-center items-center gap-2">
+                <button onClick={() => handleSave()} disabled={isSaving || isUploading} className="w-full py-4 bg-gradient-to-r from-[var(--accent-gold-light)] to-[var(--accent-gold)] text-black font-bold rounded-xl hover:shadow-[0_0_20px_rgba(201,169,110,0.3)] transition-all flex justify-center items-center gap-2">
                   {isSaving && <Loader2 className="w-5 h-5 animate-spin" />}
                   {editId ? "Değişiklikleri Kaydet" : "Ürünü Kaydet"}
                 </button>
@@ -811,6 +914,13 @@ export default function ProductManager() {
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img src={p.images[0] || "/placeholder.png"} alt={p.name} className="w-full h-full object-contain" />
                                 </div>
+                                <button
+                                  onClick={() => setQrProduct(p)}
+                                  title="Karekodu büyüt / yazdır"
+                                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white p-1.5 shrink-0 hidden sm:flex items-center justify-center hover:ring-2 hover:ring-[var(--accent-gold)] transition-all"
+                                >
+                                  <QRCodeSVG value={productUrl(p.id)} size={44} level="M" />
+                                </button>
                                 <div className="flex flex-col">
                                   <span className="text-[10px] text-[var(--accent-gold)] uppercase tracking-[0.3em] font-extrabold mb-1.5">{bName}</span>
                                   <span className="text-base sm:text-lg font-bold text-white leading-tight mb-1">{p.name}</span>
@@ -862,6 +972,9 @@ export default function ProductManager() {
                               </div>
                             </td>
                             <td className="p-4 align-middle text-right space-x-2 whitespace-nowrap">
+                              <button onClick={() => setQrProduct(p)} className="p-3 bg-white/5 hover:bg-white/10 rounded-xl text-white/50 hover:text-white transition-colors sm:hidden" title="Karekod">
+                                <QrCode className="w-4 h-4" />
+                              </button>
                               <button onClick={() => handleCopy(p)} className="p-3 bg-white/5 hover:bg-white/10 rounded-xl text-white/50 hover:text-white transition-colors" title="Kopyala">
                                 <Copy className="w-4 h-4" />
                               </button>

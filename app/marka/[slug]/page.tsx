@@ -1,5 +1,8 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import Link from "next/link";
+import { MessageCircle, Sparkles, ArrowRight } from "lucide-react";
 import { getAllBrandsServer, getProductsByBrandServer } from "@/lib/firestore-server";
 import BrandCategoryGrid from "@/components/product/BrandCategoryGrid";
 
@@ -105,13 +108,46 @@ export default async function BrandPage({ params }: Props) {
 
         {/* Products Grid — marka içi kategori geçişli (Güneş / Optik / Lens) */}
         {products.length > 0 ? (
-          <BrandCategoryGrid products={products} brandName={brand.name} />
+          <Suspense fallback={<div className="py-24" />}>
+            <BrandCategoryGrid products={products} brandName={brand.name} />
+          </Suspense>
         ) : (
-          <div className="text-center py-24 border border-dashed border-white/10 rounded-[2.5rem]">
-            <p className="text-white/30 text-lg mb-2">Bu markaya ait henüz ürün eklenmemiş.</p>
-            <p className="text-white/20 italic font-light tracking-widest text-xs uppercase">
-              Lütfen daha sonra tekrar kontrol edin.
-            </p>
+          /* Ürünü olmayan marka — "çok yakında" vitrin sayfası */
+          <div className="relative overflow-hidden rounded-[2.5rem] border border-white/10 bg-gradient-to-b from-white/[0.04] to-transparent px-6 py-20 md:py-28 text-center">
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-[var(--accent-gold)]/10 blur-[120px] rounded-[100%] pointer-events-none" />
+            <div className="relative z-10 max-w-xl mx-auto flex flex-col items-center gap-6">
+              <div className="w-16 h-16 rounded-2xl bg-[var(--accent-gold)]/10 border border-[var(--accent-gold)]/20 flex items-center justify-center">
+                <Sparkles className="w-7 h-7 text-[var(--accent-gold)]" />
+              </div>
+              <div>
+                <span className="text-[var(--accent-gold)] text-[11px] tracking-[0.4em] uppercase font-bold mb-3 block">
+                  Çok Yakında
+                </span>
+                <h2 className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-3">
+                  {brand.name} koleksiyonu hazırlanıyor
+                </h2>
+                <p className="text-white/40 font-light leading-relaxed">
+                  {brand.name} güneş gözlüğü ve numaralı gözlük modellerimiz çok yakında burada.
+                  Stok ve fiyat bilgisi için hemen WhatsApp&apos;tan bize yazabilirsiniz.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                <a
+                  href={`https://wa.me/905312075818?text=${encodeURIComponent(`Merhaba, ${brand.name} modelleri hakkında bilgi almak istiyorum.`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-7 py-4 bg-[var(--accent-gold)] text-black font-bold rounded-full transition-transform hover:scale-105"
+                >
+                  <MessageCircle size={18} /> WhatsApp&apos;tan Sor
+                </a>
+                <Link
+                  href="/katalog"
+                  className="inline-flex items-center justify-center gap-2 px-7 py-4 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-full font-medium transition-all"
+                >
+                  Tüm Koleksiyon <ArrowRight size={18} />
+                </Link>
+              </div>
+            </div>
           </div>
         )}
       </div>
