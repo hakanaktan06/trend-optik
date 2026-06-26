@@ -8,6 +8,7 @@ import { Menu, X, Phone, MapPin, MessageCircle, ChevronDown } from "lucide-react
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { PRODUCT_CATEGORIES, ProductCategory } from "@/lib/constants";
+import { Brand } from "@/lib/firestore-server";
 
 const staticLinks = [
   { label: "Ana Sayfa", href: "/" },
@@ -20,7 +21,7 @@ const staticLinks = [
 const beforeBrands = staticLinks.slice(0, 3);
 const afterBrands = staticLinks.slice(3);
 
-export default function Navbar({ categories = [] }: { categories?: ProductCategory[] }) {
+export default function Navbar({ categories = [], brands = [] }: { categories?: ProductCategory[]; brands?: Brand[] }) {
   const pathname = usePathname();
 
   // Ürünü olan kategoriler için menü linkleri (Güneş / Optik / Lens)
@@ -35,36 +36,6 @@ export default function Navbar({ categories = [] }: { categories?: ProductCatego
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<string | null>(null); // 'gunes' | 'optik' | 'lens' | 'brands'
-  const [brands, setBrands] = useState<{ name: string; slug: string }[]>([]);
-
-  useEffect(() => {
-    const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    if (!projectId) return;
-
-    const fetchData = async () => {
-      try {
-        const base = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`;
-        const brandsRes = await fetch(`${base}/brands?pageSize=100`);
-
-        if (brandsRes.ok) {
-          const brandsData = await brandsRes.json();
-          const data = (brandsData.documents || [])
-            .map((doc: any) => ({
-              name: doc.fields?.name?.stringValue || "",
-              slug: doc.fields?.slug?.stringValue || "",
-              order: doc.fields?.order?.integerValue
-                ? parseInt(doc.fields.order.integerValue)
-                : 999,
-            }))
-            .filter((b: any) => b.name && b.slug)
-            .sort((a: any, b: any) => a.order - b.order);
-          setBrands(data);
-        }
-      } catch (e) {}
-    };
-
-    fetchData();
-  }, []);
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 50);
@@ -230,6 +201,8 @@ export default function Navbar({ categories = [] }: { categories?: ProductCatego
 
                   // Akordeon: Güneş / Optik / Lens / Markalarımız
                   const isOpen = openMenu === item.key;
+                  // Kategori akordeonunda yalnızca o kategorinin markaları; Markalarımız'da hepsi
+                  const accBrands = item.cat ? brands.filter((b) => b.categories?.includes(item.cat!)) : brands;
                   return (
                     <motion.div
                       key={item.key}
@@ -264,10 +237,10 @@ export default function Navbar({ categories = [] }: { categories?: ProductCatego
                             className="overflow-hidden"
                           >
                             <div className="pl-10 pt-2 pb-4 space-y-3 border-l border-[var(--accent-color)]/20 ml-3">
-                              {brands.length === 0 ? (
-                                <span className="text-sm text-white/30">Yükleniyor...</span>
+                              {accBrands.length === 0 ? (
+                                <span className="text-sm text-white/30">Bu kategoride marka yok.</span>
                               ) : (
-                                brands.map((b) => (
+                                accBrands.map((b) => (
                                   <Link
                                     key={b.slug}
                                     href={item.cat ? `/marka/${b.slug}?kategori=${item.cat}` : `/marka/${b.slug}`}

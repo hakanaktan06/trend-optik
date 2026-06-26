@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { Product, resolveCategory } from "@/lib/firestore-server";
-import { PRODUCT_CATEGORIES, ProductCategory, isProductCategory } from "@/lib/constants";
+import { PRODUCT_CATEGORIES, ProductCategory, categoryMeta, isProductCategory } from "@/lib/constants";
 import PremiumProductCard from "@/components/product/PremiumProductCard";
 
 export default function BrandCategoryGrid({
@@ -13,55 +13,41 @@ export default function BrandCategoryGrid({
   products: Product[];
   brandName: string;
 }) {
-  // Menüden gelen ?kategori=gunes|optik|lens ile açılış kategorisi
+  // Geldiği kategori bağlamı (?kategori=gunes|optik|lens)
   const urlCat = useSearchParams().get("kategori");
-  const [category, setCategory] = useState<ProductCategory | "all">(
-    isProductCategory(urlCat) ? urlCat : "all"
-  );
 
-  // Bu markada ürünü olan kategoriler (boş kategori sekmesi gösterilmez)
+  // Bu markanın ürünlerinin bulunduğu kategoriler
   const availableCategories = useMemo(() => {
     const present = new Set<ProductCategory>();
     products.forEach((p) => {
       const c = resolveCategory(p);
       if (c) present.add(c);
     });
-    return PRODUCT_CATEGORIES.filter((c) => present.has(c.value));
+    return PRODUCT_CATEGORIES.filter((c) => present.has(c.value)).map((c) => c.value);
   }, [products]);
 
-  const filtered = useMemo(() => {
-    if (category === "all") return products;
-    return products.filter((p) => resolveCategory(p) === category);
-  }, [products, category]);
+  // Aktif kategori: URL'den gelir; yoksa markanın ilk kategorisi.
+  // (B seçeneği: marka sayfası tek kategoriye kilitli, geçiş yok, karma yok.)
+  const active: ProductCategory | null = isProductCategory(urlCat)
+    ? urlCat
+    : availableCategories[0] ?? null;
+
+  const filtered = useMemo(
+    () => (active ? products.filter((p) => resolveCategory(p) === active) : []),
+    [products, active]
+  );
+
+  const activeMeta = active ? categoryMeta(active) : undefined;
 
   return (
     <>
-      {/* Marka içi kategori geçişi — yalnızca 1'den fazla kategori varsa */}
-      {availableCategories.length > 1 && (
-        <div className="flex flex-wrap gap-2 mb-8">
-          <button
-            onClick={() => setCategory("all")}
-            className={`px-5 py-2.5 rounded-full text-[11px] font-bold uppercase tracking-widest transition-all ${
-              category === "all"
-                ? "bg-white text-black"
-                : "bg-white/5 text-white/50 hover:text-white border border-white/10"
-            }`}
-          >
-            Tümü
-          </button>
-          {availableCategories.map((c) => (
-            <button
-              key={c.value}
-              onClick={() => setCategory(c.value)}
-              className={`px-5 py-2.5 rounded-full text-[11px] font-bold uppercase tracking-widest transition-all ${
-                category === c.value
-                  ? "bg-[var(--accent-gold)] text-black shadow-[0_0_15px_rgba(201,169,110,0.35)]"
-                  : "bg-white/5 text-white/50 hover:text-white border border-white/10"
-              }`}
-            >
-              {c.label}
-            </button>
-          ))}
+      {/* Kategori etiketi — bu sayfanın hangi kategoriyi gösterdiğini belirtir (geçiş yok) */}
+      {activeMeta && (
+        <div className="flex items-center gap-3 mb-8">
+          <span className="px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-widest bg-[var(--accent-gold)] text-black">
+            {activeMeta.label}
+          </span>
+          <span className="text-white/30 text-sm">{brandName} koleksiyonu</span>
         </div>
       )}
 
@@ -73,9 +59,11 @@ export default function BrandCategoryGrid({
         </div>
       ) : (
         <div className="text-center py-24 border border-dashed border-white/10 rounded-[2.5rem]">
-          <p className="text-white/30 text-lg mb-2">Bu kategoride henüz ürün eklenmemiş.</p>
+          <p className="text-white/30 text-lg mb-2">
+            {brandName} için {activeMeta ? activeMeta.label.toLowerCase() : "bu"} kategorisinde henüz ürün yok.
+          </p>
           <p className="text-white/20 italic font-light tracking-widest text-xs uppercase">
-            Diğer kategorilere göz atabilirsiniz.
+            Diğer kategorilere menüden ulaşabilirsiniz.
           </p>
         </div>
       )}

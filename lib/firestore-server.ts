@@ -14,6 +14,8 @@ export interface Brand {
   order: number;
   logoUrl?: string;
   logoBg?: string;
+  // Markanın ait olduğu kategoriler (Güneş/Optik/Lens). Boşsa ürünlerinden türetilir.
+  categories?: ProductCategory[];
   createdAt?: any;
   updatedAt?: any;
 }
@@ -149,6 +151,10 @@ export async function getAllBrandsServer(): Promise<Brand[]> {
     
     const brands = (data.documents || []).map((doc: any) => {
       const fields = doc.fields;
+      const categories: ProductCategory[] = (fields.categories?.arrayValue?.values || [])
+        .map((v: any) => v.stringValue)
+        .filter((c: any): c is ProductCategory => isProductCategory(c));
+
       return {
         id: doc.name.split("/").pop() || "",
         name: fields.name?.stringValue || "",
@@ -156,6 +162,7 @@ export async function getAllBrandsServer(): Promise<Brand[]> {
         order: fields.order?.integerValue ? parseInt(fields.order.integerValue, 10) : 999,
         logoUrl: fields.logoUrl?.stringValue || "",
         logoBg: fields.logoBg?.stringValue || "",
+        categories,
       };
     });
 
@@ -187,6 +194,32 @@ export async function getAvailableCategoriesServer(): Promise<ProductCategory[]>
     if (c) present.add(c);
   }
   return CATEGORY_VALUES.filter((c) => present.has(c));
+}
+
+// Bir ürünün markaya ait olup olmadığı (id/slug/name eşleşmesi)
+function productBelongsToBrand(p: Product, b: Brand): boolean {
+  return p.brandId === b.id || p.brandId === b.slug || p.brandId === b.name;
+}
+
+// Markanın ETKİN kategorileri: panelde elle seçilmişse o, değilse yayındaki
+// ürünlerinden türetilir. (Eski veri için site hemen doğru çalışsın diye.)
+export function resolveBrandCategories(brand: Brand, products: Product[]): ProductCategory[] {
+  if (brand.categories && brand.categories.length > 0) return brand.categories;
+  const present = new Set<ProductCategory>();
+  for (const p of products) {
+    if (p.status !== 'published') continue;
+    if (!productBelongsToBrand(p, brand)) continue;
+    const c = resolveCategory(p);
+    if (c) present.add(c);
+  }
+  return CATEGORY_VALUES.filter((c) => present.has(c));
+}
+
+// Tüm markaları, etkin kategorileri doldurulmuş şekilde döndürür.
+// Site genelinde marka-kategori filtrelemesinin tek kaynağı budur.
+export async function getBrandsWithCategoriesServer(): Promise<Brand[]> {
+  const [brands, products] = await Promise.all([getAllBrandsServer(), getAllProductsServer()]);
+  return brands.map((b) => ({ ...b, categories: resolveBrandCategories(b, products) }));
 }
 
 export async function getProductsByBrandServer(brandSlug: string): Promise<Product[]> {

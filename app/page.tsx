@@ -4,7 +4,7 @@ import VIPConcierge from "@/components/home/VIPConcierge";
 import ProductsShowcase from "@/components/home/ProductsShowcase";
 import OrderLookup from "@/components/home/OrderLookup";
 import BrandShowcase from "@/components/home/BrandShowcase";
-import { getAllProductsServer, getAllBrandsServer } from "@/lib/firestore-server";
+import { getAllProductsServer, getBrandsWithCategoriesServer } from "@/lib/firestore-server";
 
 export const metadata: Metadata = {
   title: {
@@ -28,7 +28,7 @@ async function getFeaturedProducts() {
 
 export default async function Home() {
   const showcaseProducts = await getFeaturedProducts();
-  const brands = await getAllBrandsServer();
+  const brands = await getBrandsWithCategoriesServer();
 
   return (
     <>

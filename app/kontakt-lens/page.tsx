@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import { getAllProductsServer, getAllBrandsServer } from "@/lib/firestore-server";
+import { getAllProductsServer, getBrandsWithCategoriesServer } from "@/lib/firestore-server";
 import CatalogClient from "@/components/product/CatalogClient";
 
 export const revalidate = 3600;
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 export default async function KontaktLensPage() {
   const products = await getAllProductsServer();
   const publishedProducts = products.filter((p) => p.status === "published");
-  const brands = await getAllBrandsServer();
+  const brands = await getBrandsWithCategoriesServer();
 
   return (
     <main className="min-h-screen bg-[#050505] pt-32 pb-20">

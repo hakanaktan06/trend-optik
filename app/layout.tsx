@@ -6,7 +6,7 @@ import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import MetaPixel from "@/components/MetaPixel";
 import CookieConsent from "@/components/CookieConsent";
-import { getAvailableCategoriesServer } from "@/lib/firestore-server";
+import { getAvailableCategoriesServer, getBrandsWithCategoriesServer } from "@/lib/firestore-server";
 import "./globals.css";
 
 const inter = Inter({
@@ -63,7 +63,10 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const availableCategories = await getAvailableCategoriesServer();
+  const [availableCategories, navBrands] = await Promise.all([
+    getAvailableCategoriesServer(),
+    getBrandsWithCategoriesServer(),
+  ]);
 
   const opticianSchema = {
     "@context": "https://schema.org",
@@ -149,7 +152,7 @@ export default async function RootLayout({
         />
         
         <ThemeProvider>
-          <Navbar categories={availableCategories} />
+          <Navbar categories={availableCategories} brands={navBrands} />
           <main className="flex-1">{children}</main>
           <Footer categories={availableCategories} />
         </ThemeProvider>

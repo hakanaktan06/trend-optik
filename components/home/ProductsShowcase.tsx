@@ -234,8 +234,10 @@ export default function ProductsShowcase({
     ? initialProducts
     : initialProducts.filter(p => resolveCategory(p) === activeCategory);
 
-  // Marka çipleri: TÜM markalar görünür (ürünü olmasa da)
-  const brandsWithProducts = brands;
+  // Marka çipleri: "Tümü"de hepsi; bir kategori seçiliyse o kategorinin markaları
+  const brandsWithProducts = activeCategory === "all"
+    ? brands
+    : brands.filter(b => b.categories?.includes(activeCategory));
 
   // Kategori değiştir + marka filtresini sıfırla (effect'siz, kararlı)
   const pickCategory = (c: ProductCategory | "all") => {

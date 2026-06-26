@@ -5,6 +5,7 @@ import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp
 import { db } from "@/lib/firebase";
 import { Plus, Trash2, Pencil, Loader2, Award, Upload, Info, AlertCircle } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { PRODUCT_CATEGORIES, CATEGORY_VALUES, categoryMeta, isProductCategory, ProductCategory } from "@/lib/constants";
 
 interface Brand {
   id: string;
@@ -13,7 +14,22 @@ interface Brand {
   order: number;
   logoUrl: string;
   logoBg: string;
+  categories?: ProductCategory[];
 }
+
+interface BrandProduct {
+  brandId: string;
+  category?: ProductCategory | null;
+  type?: string | null;
+  status?: string;
+}
+
+const resolveProdCat = (p: BrandProduct): ProductCategory | null => {
+  if (isProductCategory(p.category)) return p.category;
+  if (p.type === "gunes") return "gunes";
+  if (p.type === "optik") return "optik";
+  return null;
+};
 
 const BG_PRESETS = [
   { label: "Arka Plansız", value: "", style: "bg-transparent border-2 border-dashed border-white/30" },
@@ -33,12 +49,14 @@ export default function BrandManager() {
   const [bOrder, setBOrder] = useState<number>(999);
   const [bLogoUrl, setBLogoUrl] = useState("");
   const [bLogoBg, setBLogoBg] = useState("");
+  const [bCategories, setBCategories] = useState<ProductCategory[]>([]);
   const [customBg, setCustomBg] = useState("#ffffff");
+  const [products, setProducts] = useState<BrandProduct[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isSeeding, setIsSeeding] = useState(false);
 
-  useEffect(() => { loadBrands(); }, []);
+  useEffect(() => { loadBrands(); loadProducts(); }, []);
 
   const loadBrands = async () => {
     setLoading(true);
@@ -50,6 +68,36 @@ export default function BrandManager() {
       setBrands(data);
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
+  };
+
+  const loadProducts = async () => {
+    try {
+      const snap = await getDocs(collection(db, "products"));
+      const data: BrandProduct[] = [];
+      snap.forEach((d) => {
+        const p = d.data();
+        data.push({ brandId: p.brandId || p.brand || "", category: p.category, type: p.type, status: p.status });
+      });
+      setProducts(data);
+    } catch (e) { console.error(e); }
+  };
+
+  // Markanın ürünlerinden türetilen kategoriler (panelde elle seçim yoksa kullanılır)
+  const derivedCats = (b: Brand): ProductCategory[] => {
+    const present = new Set<ProductCategory>();
+    products.forEach((p) => {
+      if (p.status === "draft") return;
+      if (p.brandId !== b.id && p.brandId !== b.slug && p.brandId !== b.name) return;
+      const c = resolveProdCat(p);
+      if (c) present.add(c);
+    });
+    return CATEGORY_VALUES.filter((c) => present.has(c));
+  };
+
+  // Markanın gösterilecek etkin kategorileri (elle seçim > türetme)
+  const effectiveCats = (b: Brand): { cats: ProductCategory[]; auto: boolean } => {
+    if (b.categories && b.categories.length > 0) return { cats: b.categories, auto: false };
+    return { cats: derivedCats(b), auto: true };
   };
 
   const generateSlug = (name: string) =>
@@ -100,14 +148,19 @@ export default function BrandManager() {
 
   const resetForm = () => {
     setEditId(null); setBName(""); setBSlug(""); setBOrder(999);
-    setBLogoUrl(""); setBLogoBg(""); setCustomBg("#ffffff");
+    setBLogoUrl(""); setBLogoBg(""); setBCategories([]); setCustomBg("#ffffff");
+  };
+
+  const toggleCategory = (c: ProductCategory) => {
+    setBCategories((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
   };
 
   const handleSave = async () => {
     if (!bName || !bSlug) { toast.error("Marka adı ve slug zorunludur."); return; }
+    if (bCategories.length === 0) { toast.error("En az bir kategori seçin (Güneş / Optik / Lens)."); return; }
     setIsSaving(true);
     try {
-      const payload = { name: bName, slug: bSlug, order: bOrder, logoUrl: bLogoUrl, logoBg: bLogoBg, updatedAt: serverTimestamp() };
+      const payload = { name: bName, slug: bSlug, order: bOrder, logoUrl: bLogoUrl, logoBg: bLogoBg, categories: bCategories, updatedAt: serverTimestamp() };
       if (editId) {
         await updateDoc(doc(db, "brands", editId), payload);
       } else {
@@ -167,6 +220,8 @@ export default function BrandManager() {
   const handleEdit = (b: Brand) => {
     setEditId(b.id); setBName(b.name); setBSlug(b.slug);
     setBOrder(b.order); setBLogoUrl(b.logoUrl || ""); setBLogoBg(b.logoBg || "");
+    // Mevcut kategoriler dolu gelsin ki düzenlerken eski kategori bozulmasın
+    setBCategories(effectiveCats(b).cats);
     if (b.logoBg && !BG_PRESETS.find(p => p.value === b.logoBg)) setCustomBg(b.logoBg);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -200,6 +255,32 @@ export default function BrandManager() {
                 <label className="block text-xs text-white/50 uppercase tracking-widest mb-1">Slug (URL)</label>
                 <input type="text" value={bSlug} onChange={e => setBSlug(e.target.value)} className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors" placeholder="ray-ban" />
               </div>
+
+              {/* Kategoriler — markanın hangi kategoride görüneceği */}
+              <div>
+                <label className="block text-xs text-[var(--accent-gold)]/80 uppercase tracking-widest mb-2 font-bold">Kategoriler *</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {PRODUCT_CATEGORIES.map((c) => (
+                    <button
+                      key={c.value}
+                      type="button"
+                      onClick={() => toggleCategory(c.value)}
+                      className={`py-2.5 rounded-xl text-sm font-bold uppercase tracking-wider transition-all border ${
+                        bCategories.includes(c.value)
+                          ? "bg-[var(--accent-gold)] text-black border-[var(--accent-gold)] shadow-[0_0_15px_rgba(201,169,110,0.3)]"
+                          : "bg-black/40 text-white/60 border-white/10 hover:border-[var(--accent-gold)]/40 hover:text-white"
+                      }`}
+                    >
+                      {c.short}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-white/40 mt-1.5 leading-relaxed">
+                  Marka yalnızca seçtiğin kategorilerde görünür. Aynı markayı birden çok kategori için
+                  seçebilirsin; her kategoride ayrı çalışır.
+                </p>
+              </div>
+
               <div>
                 <label className="block text-xs text-white/50 uppercase tracking-widest mb-1">Sıralama</label>
                 <input type="number" value={bOrder} onChange={e => setBOrder(parseInt(e.target.value)||0)} className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors" />
@@ -326,6 +407,7 @@ export default function BrandManager() {
                       <th className="p-3">Sıra</th>
                       <th className="p-3">Logo</th>
                       <th className="p-3">Marka Adı</th>
+                      <th className="p-3">Kategoriler</th>
                       <th className="p-3">Slug</th>
                       <th className="p-3 text-right">İşlemler</th>
                     </tr>
@@ -333,7 +415,7 @@ export default function BrandManager() {
                   <tbody>
                     {brands.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="text-center p-8 text-white/30">
+                        <td colSpan={6} className="text-center p-8 text-white/30">
                           <p className="mb-4">Henüz marka eklenmemiş.</p>
                           <button onClick={seedDefaultBrands} disabled={isSeeding} className="px-6 py-2 bg-[var(--accent-gold)]/20 hover:bg-[var(--accent-gold)]/40 text-[var(--accent-gold)] rounded-xl transition-colors inline-flex items-center gap-2">
                             {isSeeding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
@@ -356,6 +438,24 @@ export default function BrandManager() {
                             )}
                           </td>
                           <td className="p-3 font-bold">{b.name}</td>
+                          <td className="p-3">
+                            {(() => {
+                              const { cats, auto } = effectiveCats(b);
+                              if (cats.length === 0) {
+                                return <span className="text-[10px] text-amber-400/80 uppercase tracking-widest font-bold">Seçilmedi</span>;
+                              }
+                              return (
+                                <div className="flex items-center gap-1 flex-wrap">
+                                  {cats.map((c) => (
+                                    <span key={c} className="px-2 py-0.5 rounded-md text-[9px] uppercase tracking-widest font-bold bg-[var(--accent-gold)]/15 text-[var(--accent-gold)] border border-[var(--accent-gold)]/20">
+                                      {categoryMeta(c)?.short}
+                                    </span>
+                                  ))}
+                                  {auto && <span className="text-[9px] text-white/30 lowercase tracking-normal">(oto)</span>}
+                                </div>
+                              );
+                            })()}
+                          </td>
                           <td className="p-3 text-white/50 text-sm">{b.slug}</td>
                           <td className="p-3 text-right space-x-2 whitespace-nowrap">
                             <button onClick={() => handleEdit(b)} className="p-2 bg-blue-500/20 hover:bg-blue-500/40 rounded-lg text-blue-400 transition-colors" title="Düzenle"><Pencil className="w-4 h-4" /></button>
