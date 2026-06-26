@@ -914,13 +914,6 @@ export default function ProductManager() {
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img src={p.images[0] || "/placeholder.png"} alt={p.name} className="w-full h-full object-contain" />
                                 </div>
-                                <button
-                                  onClick={() => setQrProduct(p)}
-                                  title="Karekodu büyüt / yazdır"
-                                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white p-1.5 shrink-0 hidden sm:flex items-center justify-center hover:ring-2 hover:ring-[var(--accent-gold)] transition-all"
-                                >
-                                  <QRCodeSVG value={productUrl(p.id)} size={44} level="M" />
-                                </button>
                                 <div className="flex flex-col">
                                   <span className="text-[10px] text-[var(--accent-gold)] uppercase tracking-[0.3em] font-extrabold mb-1.5">{bName}</span>
                                   <span className="text-base sm:text-lg font-bold text-white leading-tight mb-1">{p.name}</span>
@@ -972,7 +965,7 @@ export default function ProductManager() {
                               </div>
                             </td>
                             <td className="p-4 align-middle text-right space-x-2 whitespace-nowrap">
-                              <button onClick={() => setQrProduct(p)} className="p-3 bg-white/5 hover:bg-white/10 rounded-xl text-white/50 hover:text-white transition-colors sm:hidden" title="Karekod">
+                              <button onClick={() => setQrProduct(p)} className="p-3 bg-[var(--accent-gold)]/10 hover:bg-[var(--accent-gold)]/20 rounded-xl text-[var(--accent-gold)] transition-colors" title="Karekod">
                                 <QrCode className="w-4 h-4" />
                               </button>
                               <button onClick={() => handleCopy(p)} className="p-3 bg-white/5 hover:bg-white/10 rounded-xl text-white/50 hover:text-white transition-colors" title="Kopyala">
