@@ -3,13 +3,23 @@
 import { useState, useEffect, useRef } from "react";
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Plus, ListFilter, Trash2, Pencil, Loader2, Glasses, Minus, Copy, GripVertical, Image as ImageIcon, X, ZoomIn, QrCode, Printer } from "lucide-react";
+import { Plus, ListFilter, Trash2, Pencil, Loader2, Glasses, Minus, Copy, GripVertical, Image as ImageIcon, X, ZoomIn, QrCode, Printer, Search, ChevronDown } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { QRCodeSVG } from "qrcode.react";
 import { PRODUCT_CATEGORIES, categoryMeta, isProductCategory, ProductCategory } from "@/lib/constants";
 
 const SITE_URL = "https://trendoptikmersin.com";
 const productUrl = (id: string) => `${SITE_URL}/product/${id}`;
+
+// Akıllı arama normalizasyonu: küçük harf + Türkçe karakter sadeleştirme +
+// harf/rakam dışındaki her şeyi (boşluk, tire, nokta) at.
+// Böylece "RB 3025", "rb-3025", "RB3025" hepsi "rb3025" olur.
+const normSearch = (s: string) =>
+  (s || "")
+    .toLowerCase()
+    .replace(/ı/g, "i").replace(/ğ/g, "g").replace(/ü/g, "u")
+    .replace(/ş/g, "s").replace(/ö/g, "o").replace(/ç/g, "c")
+    .replace(/[^a-z0-9]/g, "");
 
 interface Brand {
   id: string;
@@ -57,6 +67,7 @@ export default function ProductManager() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
   const [catFilter, setCatFilter] = useState<ProductCategory | 'all' | 'none'>("all");
+  const [search, setSearch] = useState("");
 
   // Form State
   const [editId, setEditId] = useState<string | null>(null);
@@ -512,11 +523,20 @@ export default function ProductManager() {
     ), { duration: Infinity, id: `add-stock-${p.id}` });
   };
 
+  // Aramayı boşlukla parçala; her parça (token) eşleşmeli — sıradan bağımsız.
+  // Ör: "ray 3025" → ["ray","3025"], ikisi de adda/markada/modelde geçmeli.
+  const searchTokens = search.trim().split(/\s+/).map(normSearch).filter(Boolean);
+
   const filteredProducts = products.filter(p => {
     if (filter !== "all" && p.brandId !== filter) return false;
-    if (catFilter === "all") return true;
-    if (catFilter === "none") return resolveCategory(p) === null;
-    return resolveCategory(p) === catFilter;
+    if (catFilter === "none") { if (resolveCategory(p) !== null) return false; }
+    else if (catFilter !== "all") { if (resolveCategory(p) !== catFilter) return false; }
+    if (searchTokens.length) {
+      const bName = brands.find(b => b.id === p.brandId)?.name || p.brandId || "";
+      const haystack = normSearch(`${p.name} ${p.model} ${bName}`);
+      if (!searchTokens.every(t => haystack.includes(t))) return false;
+    }
+    return true;
   });
 
   const totalProducts = products.length;
@@ -873,16 +893,43 @@ export default function ProductManager() {
               <h3 className="text-xl font-bold flex items-center gap-2">
                 <ListFilter className="w-5 h-5 text-[var(--accent-gold)]" /> Mevcut Ürünler
               </h3>
-              <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                <select value={catFilter} onChange={e => setCatFilter(e.target.value as any)} className="bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-[var(--accent-gold)]/50 w-full sm:w-auto">
-                  <option value="all">Tüm Kategoriler</option>
-                  {PRODUCT_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-                  {uncategorizedCount > 0 && <option value="none">Kategorisiz ({uncategorizedCount})</option>}
-                </select>
-                <select value={filter} onChange={e => setFilter(e.target.value)} className="bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-[var(--accent-gold)]/50 w-full sm:w-auto">
-                  <option value="all">Tüm Markalar</option>
-                  {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-                </select>
+              <div className="flex flex-col gap-2 w-full sm:w-auto sm:min-w-[340px]">
+                <div className="flex flex-col sm:flex-row gap-2 w-full">
+                  <select value={catFilter} onChange={e => setCatFilter(e.target.value as any)} className="bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-[var(--accent-gold)]/50 w-full sm:flex-1">
+                    <option value="all">Tüm Kategoriler</option>
+                    {PRODUCT_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    {uncategorizedCount > 0 && <option value="none">Kategorisiz ({uncategorizedCount})</option>}
+                  </select>
+                  <select value={filter} onChange={e => setFilter(e.target.value)} className="bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-[var(--accent-gold)]/50 w-full sm:flex-1">
+                    <option value="all">Tüm Markalar</option>
+                    {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  </select>
+                </div>
+                {/* Akıllı model/numara araması — boşluk, tire, Türkçe karaktere duyarsız */}
+                <div className="relative w-full group">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30 group-focus-within:text-[var(--accent-gold)] transition-colors" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    placeholder="Model / numara / marka ara…"
+                    className="w-full bg-black/50 border border-white/10 rounded-xl pl-10 pr-9 py-2.5 text-white text-sm focus:outline-none focus:border-[var(--accent-gold)]/50 transition-colors"
+                  />
+                  {search && (
+                    <button
+                      onClick={() => setSearch("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/15 text-white/50 hover:text-white transition-colors"
+                      title="Temizle"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                {search && (
+                  <span className="text-[11px] text-white/40 px-1">
+                    {filteredProducts.length} sonuç bulundu
+                  </span>
+                )}
               </div>
             </div>
 
@@ -940,15 +987,22 @@ export default function ProductManager() {
                                 <span className={`px-2.5 py-1 rounded-md text-[10px] uppercase tracking-widest font-bold ${p.status === 'published' ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-white/5 text-white/50 border border-white/10'}`}>
                                   {p.status === 'published' ? 'YAYINDA' : 'TASLAK'}
                                 </span>
-                                <select
-                                  value={currentShowcase}
-                                  onChange={e => handleChangeShowcase(p.id, e.target.value)}
-                                  className="text-[10px] font-bold bg-black/50 border border-white/10 rounded-lg px-2 py-1 text-white/70 focus:outline-none focus:border-[var(--accent-gold)]/30 cursor-pointer max-w-[130px]"
-                                >
-                                  {SHOWCASE_OPTIONS.map(opt => (
-                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                                  ))}
-                                </select>
+                                <div className="relative inline-block">
+                                  <select
+                                    value={currentShowcase}
+                                    onChange={e => handleChangeShowcase(p.id, e.target.value)}
+                                    className={`appearance-none text-[10px] font-bold rounded-lg pl-2.5 pr-7 py-1.5 cursor-pointer focus:outline-none transition-colors border max-w-[150px] truncate ${
+                                      currentShowcase
+                                        ? 'bg-[var(--accent-gold)]/15 text-[var(--accent-gold)] border-[var(--accent-gold)]/30 hover:bg-[var(--accent-gold)]/25'
+                                        : 'bg-black/40 text-white/55 border-white/10 hover:border-white/25 hover:text-white/80'
+                                    }`}
+                                  >
+                                    {SHOWCASE_OPTIONS.map(opt => (
+                                      <option key={opt.value} value={opt.value} className="bg-[#15110b] text-white">{opt.label}</option>
+                                    ))}
+                                  </select>
+                                  <ChevronDown className={`w-3.5 h-3.5 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none transition-colors ${currentShowcase ? 'text-[var(--accent-gold)]' : 'text-white/40'}`} />
+                                </div>
                               </div>
                             </td>
                             <td className="p-4 align-middle">
