@@ -6,12 +6,15 @@ import { MessageCircle, ChevronLeft, ChevronRight, ShieldCheck, Truck, RotateCcw
 import Link from "next/link";
 import Image from "next/image";
 import { Product } from "@/lib/firestore-server";
+import { ProductCategory } from "@/lib/constants";
 import PremiumProductCard from "./PremiumProductCard";
 
 interface ProductClientUIProps {
   product: Product;
   related: Product[];
   brandName: string;
+  brandSlug?: string;
+  category?: ProductCategory | null;
 }
 
 /* Slide animation variants — direction 1=ileri(sağdan), -1=geri(soldan) */
@@ -33,7 +36,8 @@ function getTouchDist(touches: React.TouchList) {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
-export default function ProductClientUI({ product, related, brandName }: ProductClientUIProps) {
+export default function ProductClientUI({ product, related, brandName, brandSlug, category }: ProductClientUIProps) {
+  const brandHref = `/marka/${brandSlug || product.brandId}${category ? `?kategori=${category}` : ""}`;
   const [activeImage, setActiveImage] = useState(0);
   const [mainDir, setMainDir] = useState(0);
   const [descExpanded, setDescExpanded] = useState(false);
@@ -412,7 +416,7 @@ export default function ProductClientUI({ product, related, brandName }: Product
               Benzer <span className="text-white/20 italic font-display">Modeller</span>
             </h3>
             <Link
-              href={`/marka/${product.brandId}`}
+              href={brandHref}
               className="text-xs text-[var(--accent-gold)] font-bold uppercase tracking-widest hover:underline flex items-center gap-2"
             >
               Tüm {brandName} Modelleri <span>&rarr;</span>

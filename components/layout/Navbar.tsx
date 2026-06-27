@@ -24,11 +24,15 @@ const afterBrands = staticLinks.slice(3);
 export default function Navbar({ categories = [], brands = [] }: { categories?: ProductCategory[]; brands?: Brand[] }) {
   const pathname = usePathname();
 
-  // Ürünü olan kategoriler için menü linkleri (Güneş / Optik / Lens)
-  const categoryLinks = PRODUCT_CATEGORIES.filter((c) => categories.includes(c.value)).map((c) => ({
-    label: c.short,
-    href: c.href,
-  }));
+  // Menüde gösterilecek kategoriler: ürünü OLAN ya da markası OLAN kategoriler.
+  // (Optik markası eklenmişse, henüz optik ürünü olmasa bile Optik menüde çıksın.)
+  const brandCats = new Set<ProductCategory>();
+  brands.forEach((b) => b.categories?.forEach((c) => brandCats.add(c)));
+  const navCategories = PRODUCT_CATEGORIES.filter(
+    (c) => categories.includes(c.value) || brandCats.has(c.value)
+  );
+
+  const categoryLinks = navCategories.map((c) => ({ label: c.short, href: c.href }));
 
   // Desktop menü: Ana Sayfa · Katalog · [kategoriler] · Hakkımızda · ...
   const desktopLinks = [staticLinks[0], staticLinks[1], ...categoryLinks, ...staticLinks.slice(2)];
@@ -59,7 +63,7 @@ export default function Navbar({ categories = [], brands = [] }: { categories?: 
 
   const mobileMenu: MobileItem[] = [
     ...beforeBrands.map((l) => ({ type: "link" as const, label: l.label, href: l.href })),
-    ...PRODUCT_CATEGORIES.filter((c) => categories.includes(c.value)).map((c) => ({
+    ...navCategories.map((c) => ({
       type: "acc" as const,
       key: c.value,
       label: c.short,

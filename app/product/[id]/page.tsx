@@ -70,9 +70,12 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   }
 
   const brands = await getAllBrandsServer();
-  const brandName = brands.find(b => b.id === product.brandId || b.slug === product.brandId || b.name === product.brandId)?.name || product.brandId;
+  const brandDoc = brands.find(b => b.id === product.brandId || b.slug === product.brandId || b.name === product.brandId);
+  const brandName = brandDoc?.name || product.brandId;
+  const brandSlug = brandDoc?.slug || product.brandId;
+  const productCat = resolveCategory(product);
 
-  const related = await getRelatedProductsServer(product.brandId, product.id, 4, resolveCategory(product));
+  const related = await getRelatedProductsServer(product.brandId, product.id, 4, productCat);
 
   const productSchema = {
     "@context": "https://schema.org",
@@ -107,7 +110,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
         "@type": "ListItem",
         "position": 2,
         "name": brandName,
-        "item": `https://trendoptikmersin.com/marka/${product.brandId}`
+        "item": `https://trendoptikmersin.com/marka/${brandSlug}${productCat ? `?kategori=${productCat}` : ""}`
       },
       {
         "@type": "ListItem",
@@ -128,7 +131,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
-      <ProductClientUI product={product} related={related} brandName={brandName} />
+      <ProductClientUI product={product} related={related} brandName={brandName} brandSlug={brandSlug} category={productCat} />
     </main>
   );
 }

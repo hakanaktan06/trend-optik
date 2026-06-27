@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
 import { MessageCircle, Sparkles, ArrowRight } from "lucide-react";
-import { getAllBrandsServer, getProductsByBrandServer } from "@/lib/firestore-server";
+import { getAllBrandsServer, getProductsByBrandServer, resolveBrandCategories } from "@/lib/firestore-server";
 import BrandCategoryGrid from "@/components/product/BrandCategoryGrid";
 
 export const revalidate = 60;
@@ -109,7 +109,11 @@ export default async function BrandPage({ params }: Props) {
         {/* Products Grid — marka içi kategori geçişli (Güneş / Optik / Lens) */}
         {products.length > 0 ? (
           <Suspense fallback={<div className="py-24" />}>
-            <BrandCategoryGrid products={products} brandName={brand.name} />
+            <BrandCategoryGrid
+              products={products}
+              brandName={brand.name}
+              brandCategories={resolveBrandCategories(brand, products)}
+            />
           </Suspense>
         ) : (
           /* Ürünü olmayan marka — "çok yakında" vitrin sayfası */
